@@ -6,6 +6,7 @@ export function labelTextStyleAt(ranges: LabelTextStyleRange[] | undefined, inde
     if (range.start <= index && index < range.end) {
       if (typeof range.bold === 'boolean') style.bold = range.bold;
       if (typeof range.italic === 'boolean') style.italic = range.italic;
+      if (typeof range.vector === 'boolean') style.vector = range.vector;
       if (/^(?:#[\da-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},(?:0(?:\.\d+)?|1)\))$/i.test(range.color ?? '')) style.color = range.color;
       if (Number.isFinite(range.fontSize)) style.fontSize = Math.max(8, Math.min(48, range.fontSize!));
     }
@@ -19,12 +20,13 @@ function compactStyles(styles: LabelTextStyle[]): LabelTextStyleRange[] {
     const clean: LabelTextStyle = {};
     if (style.bold) clean.bold = true;
     if (style.italic) clean.italic = true;
+    if (style.vector) clean.vector = true;
     if (style.color) clean.color = style.color;
     if (style.fontSize !== undefined) clean.fontSize = style.fontSize;
     if (!Object.keys(clean).length) return;
     const last = result[result.length - 1];
     if (last?.end === index && last.bold === clean.bold && last.italic === clean.italic &&
-        last.color === clean.color && last.fontSize === clean.fontSize) last.end++;
+        last.vector === clean.vector && last.color === clean.color && last.fontSize === clean.fontSize) last.end++;
     else result.push({ start: index, end: index + 1, ...clean });
   });
   return result;

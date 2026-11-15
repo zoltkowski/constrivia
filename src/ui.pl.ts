@@ -188,6 +188,10 @@ Object.assign(UI_PL, {
     "title": "Pogrubienie (Ctrl+B)",
     "aria": "Pogrubienie"
   },
+  "labelInlineVector": {
+    "title": "Strzałka nad tekstem",
+    "aria": "Strzałka nad tekstem"
+  },
   "labelInlineItalic": {
     "title": "Kursywa (Ctrl+I)",
     "aria": "Kursywa"

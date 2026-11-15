@@ -12,7 +12,7 @@ export type PointFillMode = 'filled' | 'hollow';
 
 export type LabelSeq = { kind: 'upper' | 'lower' | 'greek'; idx: number };
 
-export type LabelTextStyle = { bold?: boolean; italic?: boolean; color?: string; fontSize?: number };
+export type LabelTextStyle = { bold?: boolean; italic?: boolean; vector?: boolean; color?: string; fontSize?: number };
 // Offsets refer to the source text (UTF-16), including mathematical notation.
 export type LabelTextStyleRange = LabelTextStyle & { start: number; end: number };
 

@@ -11722,7 +11722,7 @@ function initRuntime() {
     updateLabelAlignControl();
   });
   labelGreekButtons.forEach((btn) => {
-    if (btn.dataset.caretOffset) btn.addEventListener('pointerdown', (event) => event.preventDefault());
+    btn.addEventListener('pointerdown', (event) => event.preventDefault());
     btn.addEventListener('click', () => {
       if (!labelTextInput) return;
       const symbol = btn.dataset.letter ?? btn.textContent ?? '';
@@ -13458,20 +13458,17 @@ function mostCommonConstructionColor(includeHidden = false): string | null {
 
 // Used by label UI flow.
 function insertLabelSymbol(symbol: string, caretOffset: number = symbol.length) {
-  if (!labelTextInput) return;
+  if (!labelTextInput || labelTextInput.readOnly) return;
   const input = labelTextInput;
   const start = input.selectionStart ?? input.value.length;
   const end = input.selectionEnd ?? input.value.length;
-  input.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: symbol }));
-  const nextValue = input.value.slice(0, start) + symbol + input.value.slice(end);
-  input.value = nextValue;
-  const caret = start + caretOffset;
   input.focus();
-  if (typeof input.setSelectionRange === 'function') {
-    input.setSelectionRange(caret, caret);
-  }
-  const evt = new Event('input', { bubbles: true });
-  input.dispatchEvent(evt);
+  input.setSelectionRange(start, end);
+  input.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: symbol }));
+  input.setRangeText(symbol, start, end);
+  const caret = start + caretOffset;
+  input.setSelectionRange(caret, caret);
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: symbol }));
 }
 
 // Used by label UI flow.

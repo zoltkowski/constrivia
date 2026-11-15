@@ -82,6 +82,25 @@ function check(name, passed, data) {
     await input.press('Control+b');
     check('Ctrl+B removes only bold', (await read('free', 'f')).textStyles[0].bold === undefined && (await read('free', 'f')).textStyles[0].italic);
     await input.press('Control+b');
+    const vector = page.locator('#labelInlineVector');
+    const fragmentDimensions = label => page.evaluate(
+      label => window.__labels.dimensions({ ...label, text: label.text.slice(0, 2) }), label);
+    const plainDimensions = await fragmentDimensions(styledFree);
+    await vector.click();
+    const vectorLabel = await read('free', 'f');
+    const vectorDimensions = await fragmentDimensions(vectorLabel);
+    check('Vector formatting applies to the selected fragment and reserves height',
+      vectorLabel.textStyles[0].vector && vectorLabel.textStyles[0].end === 2 &&
+      vectorDimensions.lineHeights[0] > plainDimensions.lineHeights[0] &&
+      vectorDimensions.width === plainDimensions.width, vectorLabel);
+    const vectorSnapshot = await page.evaluate(() => JSON.parse(JSON.stringify(window.__labels.save())));
+    await page.evaluate(doc => window.__labels.load(doc), vectorSnapshot);
+    await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+    await selectText(0, 2);
+    check('Reload restores the vector formatting button state', await vector.getAttribute('aria-pressed') === 'true');
+    await vector.click();
+    check('Toggling the vector off preserves the other styles',
+      JSON.stringify((await read('free', 'f')).textStyles) === JSON.stringify(styledFree.textStyles));
     await selectText(0, 1);
     await page.locator('#labelInlineClear').click();
     check('Clear formatting affects only the selected character', JSON.stringify((await read('free', 'f')).textStyles) === JSON.stringify([{ start: 1, end: 2, bold: true, italic: true, color: fragmentColor, fontSize: fragmentSize }]));
@@ -144,6 +163,23 @@ function check(name, passed, data) {
     await page.screenshot({ path: path.join(out, 'mobile-formatting.png') });
     for (const mobile of [false, true]) {
       await page.setViewportSize({ width: mobile ? 390 : 1100, height: 850 });
+      await page.evaluate(() => window.__labels.load({ version: 3, model: { labels: [
+        { id: 'f', text: 'ABC', pos: { x: 400, y: 400 } }
+      ] } }));
+      await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+      if (!await page.locator('#labelGreekRow').isVisible()) await page.locator('#labelGreekToggle').click();
+      const greek = page.locator('#labelGreekRow [data-letter="α"]');
+      const perpendicular = page.locator('#labelGreekRow [data-letter="⟂"]');
+      await selectText(1, 2);
+      if (mobile) await greek.tap();
+      else await greek.click();
+      check('Greek letter replaces the selection (' + (mobile ? 'touch' : 'mouse') + ')',
+        (await read('free', 'f')).text === 'AαC');
+      await perpendicular.focus();
+      await perpendicular.press('Enter');
+      check('Keyboard activation inserts a symbol after returning focus to the editor',
+        (await read('free', 'f')).text === 'Aα⟂C' &&
+        await input.evaluate(el => el.selectionStart === 3 && document.activeElement === el));
       for (const [id, symbol] of [['labelSubscriptBtn', '_{}'], ['labelSuperscriptBtn', '^{}']]) {
         const name = (mobile ? 'Touch' : 'Mouse') + ' ' + id;
         await page.evaluate(() => window.__labels.load({ version: 3, model: { labels: [

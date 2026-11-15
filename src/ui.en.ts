@@ -188,6 +188,10 @@ Object.assign(UI_EN, {
     "title": "Bold (Ctrl+B)",
     "aria": "Bold"
   },
+  "labelInlineVector": {
+    "title": "Vector arrow above text",
+    "aria": "Vector arrow above text"
+  },
   "labelInlineItalic": {
     "title": "Italic (Ctrl+I)",
     "aria": "Italic"

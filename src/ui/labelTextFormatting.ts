@@ -12,7 +12,9 @@ export function initLabelTextFormatting(deps: {
   const { input } = deps;
   const bold = document.getElementById('labelInlineBold') as HTMLButtonElement;
   const italic = document.getElementById('labelInlineItalic') as HTMLButtonElement;
+  const vector = document.getElementById('labelInlineVector') as HTMLButtonElement;
   const clear = document.getElementById('labelInlineClear') as HTMLButtonElement;
+  const toggles = [[bold, 'bold'], [italic, 'italic'], [vector, 'vector']] as const;
 
   let beforeEdit: { start: number; end: number } | undefined;
   const selection = () => ({ start: input.selectionStart, end: input.selectionEnd });
@@ -28,9 +30,9 @@ export function initLabelTextFormatting(deps: {
     const label = deps.getLabel();
     const styles = label ? stylesInScope(label) : [];
     const enabled = styles.length > 0;
-    bold.disabled = italic.disabled = !enabled;
     clear.disabled = !label || input.selectionStart === input.selectionEnd;
-    for (const [button, key] of [[bold, 'bold'], [italic, 'italic']] as const) {
+    for (const [button, key] of toggles) {
+      button.disabled = !enabled;
       const active = enabled && styles.every(style => style[key]);
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -59,14 +61,16 @@ export function initLabelTextFormatting(deps: {
     }
     refresh();
   };
-  const toggle = (key: 'bold' | 'italic') => {
+  const toggle = (key: typeof toggles[number][1]) => {
     const label = deps.getLabel();
     const active = label && stylesInScope(label).every(style => style[key]);
     apply({ [key]: !active });
   };
-  [bold, italic, clear].forEach(button => button.addEventListener('pointerdown', event => event.preventDefault()));
-  bold.addEventListener('click', () => toggle('bold'));
-  italic.addEventListener('click', () => toggle('italic'));
+  for (const [button, key] of toggles) {
+    button.addEventListener('pointerdown', event => event.preventDefault());
+    button.addEventListener('click', () => toggle(key));
+  }
+  clear.addEventListener('pointerdown', event => event.preventDefault());
   clear.addEventListener('click', () => apply(null));
   input.addEventListener('beforeinput', event => {
     beforeEdit = selection();

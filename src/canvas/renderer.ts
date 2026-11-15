@@ -1784,7 +1784,10 @@ function renderPlainFormattedText(ctx: CanvasRenderingContext2D, text: string, x
   }
 }
 
-type StyledGlyph = { text: string; font: string; color?: string; width: number; offset: number };
+type StyledGlyph = {
+  text: string; font: string; color?: string; width: number; offset: number;
+  vectorTop?: number;
+};
 const canvasFontSize = (font: string) => Number(font.match(/([\d.]+)px/)?.[1]) || 16;
 function layoutStyledPlain(ctx: CanvasRenderingContext2D, text: string, styles: LabelTextStyleRange[], sourceOffset: number) {
   const baseSize = canvasFontSize(ctx.font);
@@ -1799,9 +1802,15 @@ function layoutStyledPlain(ctx: CanvasRenderingContext2D, text: string, styles: 
       const font = `${style.italic ? 'italic ' : ''}${style.bold ? 'bold ' : ''}${size * (script ? 0.7 : 1)}px sans-serif`;
       ctx.save();
       ctx.font = font;
-      glyphs.push({ text: char, font, color: style.color, width: ctx.measureText(char).width, offset });
+      ctx.textBaseline = 'middle';
+      const metrics = ctx.measureText(char);
+      const vectorTop = style.vector
+        ? offset - Math.max(metrics.actualBoundingBoxAscent || 0, size * 0.35) - size * 0.15
+        : undefined;
+      glyphs.push({ text: char, font, color: style.color, width: metrics.width, offset, vectorTop });
       ctx.restore();
       height = Math.max(height, size * 1.2);
+      if (vectorTop !== undefined) height = Math.max(height, 2 * (size * 0.25 - vectorTop));
       i += char.length;
     }
   };
@@ -1892,7 +1901,34 @@ export function renderFormattedText(ctx: CanvasRenderingContext2D, text: string,
     for (const { part, width, height, children, glyphs, size, color } of runs) {
       if (glyphs) {
         let glyphX = left;
+        let arrow: { left: number; top: number; size: number; color?: string } | undefined;
+        const paintArrow = () => {
+          if (!arrow || glyphX <= arrow.left) return;
+          const head = Math.min(arrow.size * 0.22, (glyphX - arrow.left) * 0.45);
+          const y = centerY + arrow.top;
+          ctx.save();
+          ctx.strokeStyle = arrow.color ?? ctx.fillStyle;
+          ctx.lineWidth = Math.max(0.75, arrow.size / 18);
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(arrow.left, y);
+          ctx.lineTo(glyphX, y);
+          ctx.moveTo(glyphX - head, y - head * 0.65);
+          ctx.lineTo(glyphX, y);
+          ctx.lineTo(glyphX - head, y + head * 0.65);
+          ctx.stroke();
+          ctx.restore();
+        };
         for (const glyph of glyphs) {
+          if (glyph.vectorTop === undefined) {
+            paintArrow();
+            arrow = undefined;
+          } else {
+            const size = canvasFontSize(glyph.font);
+            arrow ??= { left: glyphX, top: glyph.vectorTop, size, color: glyph.color };
+            arrow.top = Math.min(arrow.top, glyph.vectorTop);
+            arrow.size = Math.max(arrow.size, size);
+          }
           ctx.save();
           ctx.font = glyph.font;
           if (glyph.color) ctx.fillStyle = glyph.color;
@@ -1900,6 +1936,7 @@ export function renderFormattedText(ctx: CanvasRenderingContext2D, text: string,
           ctx.restore();
           glyphX += glyph.width;
         }
+        paintArrow();
       }
       else if ('text' in part) renderPlainFormattedText(ctx, part.text, left, centerY);
       else {
