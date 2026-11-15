@@ -143,18 +143,22 @@
               <button type="button" id="labelGreekToggle" class="tool icon-btn label-greek-toggle" title="Klawiatura symboli" aria-label="Klawiatura symboli" aria-pressed="false">Aa</button>
             </div>
             <div class="tool-row label-font-row" id="labelFontRow" style="display:none;">
-              <button type="button" class="tool icon-btn label-font-btn" id="labelFontDecrease" title="Zmniejsz rozmiar tekstu" aria-label="Zmniejsz rozmiar tekstu">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" data-icon="icon-minus"></svg>
-              </button>
-              <span id="labelFontSizeValue" class="label-font-size" aria-live="polite">12 px</span>
-              <button type="button" class="tool icon-btn label-font-btn" id="labelFontIncrease" title="Zwiększ rozmiar tekstu" aria-label="Zwiększ rozmiar tekstu">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" data-icon="icon-plus"></svg>
-              </button>
+              <div class="label-font-size-group">
+                <button type="button" class="tool icon-btn label-font-btn" id="labelFontDecrease" title="Zmniejsz rozmiar tekstu" aria-label="Zmniejsz rozmiar tekstu">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" data-icon="icon-minus"></svg>
+                </button>
+                <span id="labelFontSizeValue" class="label-font-size" aria-live="polite">12 px</span>
+                <button type="button" class="tool icon-btn label-font-btn" id="labelFontIncrease" title="Zwiększ rozmiar tekstu" aria-label="Zwiększ rozmiar tekstu">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" data-icon="icon-plus"></svg>
+                </button>
+              </div>
               <button type="button" class="tool icon-btn label-font-btn" id="labelAlignToggle" title="Wyrównanie etykiety (lewo / środek)" aria-label="Wyrównanie etykiety" aria-pressed="false"></button>
 
               <button type="button" class="tool icon-btn" id="labelInlineBold" title="Pogrubienie (Ctrl+B)" aria-label="Pogrubienie" aria-pressed="false"><b>B</b></button>
               <button type="button" class="tool icon-btn" id="labelInlineItalic" title="Kursywa (Ctrl+I)" aria-label="Kursywa" aria-pressed="false"><i>I</i></button>
-              <button type="button" class="tool icon-btn" id="labelInlineVector" title="Strzałka nad tekstem" aria-label="Strzałka nad tekstem" aria-pressed="false">v&#8407;</button>
+              <button type="button" class="tool icon-btn" id="labelInlineVector" title="Strzałka nad tekstem" aria-label="Strzałka nad tekstem" aria-pressed="false">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" data-icon="label-vector"></svg>
+              </button>
               <button type="button" class="tool icon-btn" id="labelInlineClear" title="Wyczyść formatowanie fragmentu" aria-label="Wyczyść formatowanie fragmentu">Tx</button>
             </div>
             <div class="tool-row label-greek-row" id="labelGreekRow" style="display:none;">

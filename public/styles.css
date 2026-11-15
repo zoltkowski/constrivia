@@ -186,9 +186,11 @@ button.icon-btn[aria-pressed="mixed"] {
 .line-width-group { display: inline-flex; gap: 8px; align-items: center; }
 .line-width-btn { width: 40px; height: 36px; border-radius: 8px; }
 .line-width-value { min-width: 48px; text-align: center; font-size: 14px; font-weight: 600; }
-.label-font-row { flex-wrap: wrap; gap: 6px; justify-content: flex-start; align-items: center; }
+.label-font-row { flex-wrap: wrap; gap: 6px 4px; justify-content: flex-start; align-items: center; }
 .label-font-btn { width: 40px; height: 36px; border-radius: 8px; }
-.label-font-size { min-width: 64px; text-align: center; font-size: 14px; font-weight: 600; }
+.label-font-size-group { display: inline-flex; align-items: center; }
+.label-font-size-group .label-font-btn { width: 32px; }
+.label-font-size { min-width: 42px; white-space: nowrap; text-align: center; font-size: 14px; font-weight: 600; }
 button { background: var(--btn); color: var(--text); border: 1px solid var(--btn-border); padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 button:hover { background: var(--btn-hover); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }

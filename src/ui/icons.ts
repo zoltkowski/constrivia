@@ -18,9 +18,9 @@ const wrapIcon = (viewBox: string, markup: string) =>
   `<svg class="icon" viewBox="${viewBox}" aria-hidden="true">${markup}</svg>`;
 
 export const LABEL_ALIGN_ICON_LEFT =
-  '<svg width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="3" width="8" height="2" rx="1"/><rect x="1" y="7" width="12" height="2" rx="1"/><rect x="1" y="11" width="8" height="2" rx="1"/></svg>';
+  wrapIcon('0 0 24 24', '<path d="M5 7h10M5 12h14M5 17h10"/>');
 export const LABEL_ALIGN_ICON_CENTER =
-  '<svg width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="2" rx="1"/><rect x="1" y="7" width="14" height="2" rx="1"/><rect x="2" y="11" width="12" height="2" rx="1"/></svg>';
+  wrapIcon('0 0 24 24', '<path d="M7 7h10M5 12h14M7 17h10"/>');
 
 export const ICONS = {
   moveSelect: wrapIcon('0 0 24 24', MOVE_SELECT_PATH),
@@ -188,6 +188,7 @@ export const UI_ICON_DEFS = {
   },
   'icon-minus': { viewBox: '0 0 24 24', markup: '<line x1="6" y1="12" x2="18" y2="12" />' },
   'icon-plus': { viewBox: '0 0 24 24', markup: '<line x1="6" y1="12" x2="18" y2="12" /> <line x1="12" y1="6" x2="12" y2="18" />' },
+  'label-vector': { viewBox: '0 0 24 24', markup: '<rect x="8" y="11" width="8" height="8" rx="1"/><path d="M5 5h14m-3-3 3 3-3 3"/>' },
   'invert-colors': {
     viewBox: '0 0 64 64',
     markup: '<path d="M32 6a26 26 0 1 0 0 52V6z" fill="currentColor" /> <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4" />'

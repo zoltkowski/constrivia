@@ -158,8 +158,25 @@ function check(name, passed, data) {
     await page.locator('#labelAlignToggle').click();
     alignmentLabel = await page.locator('#labelAlignToggle').evaluate(button => ({ title: button.title, aria: button.getAttribute('aria-label') }));
     check('Label alignment remains English after switching languages again', /^Label alignment: (left|center)$/.test(alignmentLabel.title) && alignmentLabel.aria === alignmentLabel.title, alignmentLabel);
-    const bounds = await page.locator('#labelFontRow').boundingBox();
-    check('Formatting controls fit a 390px viewport', bounds.x >= 0 && bounds.x + bounds.width <= 391, bounds);
+    const formatRow = page.locator('#labelFontRow');
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const buttons = await formatRow.locator('button').evaluateAll(buttons => buttons.map(button => {
+        const { left, right, top, height } = button.getBoundingClientRect();
+        return { left, right, centerY: top + height / 2 };
+      }));
+      check('All formatting buttons fit on one row at ' + width + 'px', buttons.every(button =>
+        button.left >= 0 && button.right <= width && Math.abs(button.centerY - buttons[0].centerY) <= 2), buttons);
+    }
+    check('Vector button displays a square and an arrow',
+      await vector.locator('svg rect').count() === 1 && await vector.locator('svg path').count() === 1);
+    const plusStroke = await page.locator('#labelFontIncrease .icon').evaluate(icon => getComputedStyle(icon).stroke);
+    for (const alignment of ['left', 'center']) {
+      const button = page.locator('#labelAlignToggle');
+      if (!(await button.getAttribute('title')).endsWith(alignment)) await button.click();
+      const stroke = await button.locator('svg path').evaluate(path => getComputedStyle(path).stroke);
+      check('Alignment icon uses the toolbar color in ' + alignment + ' mode', stroke === plusStroke, stroke);
+    }
     await page.screenshot({ path: path.join(out, 'mobile-formatting.png') });
     for (const mobile of [false, true]) {
       await page.setViewportSize({ width: mobile ? 390 : 1100, height: 850 });
