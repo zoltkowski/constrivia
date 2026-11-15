@@ -191,6 +191,10 @@ button.icon-btn[aria-pressed="mixed"] {
 .label-font-size-group { display: inline-flex; align-items: center; }
 .label-font-size-group .label-font-btn { width: 32px; }
 .label-font-size { min-width: 42px; white-space: nowrap; text-align: center; font-size: 14px; font-weight: 600; }
+@media (max-width: 360px) {
+  .label-font-row { column-gap: 2px; }
+  .label-font-row > .icon-btn { flex-basis: 34px; }
+}
 button { background: var(--btn); color: var(--text); border: 1px solid var(--btn-border); padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 button:hover { background: var(--btn-hover); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }

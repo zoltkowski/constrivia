@@ -159,7 +159,7 @@ function check(name, passed, data) {
     alignmentLabel = await page.locator('#labelAlignToggle').evaluate(button => ({ title: button.title, aria: button.getAttribute('aria-label') }));
     check('Label alignment remains English after switching languages again', /^Label alignment: (left|center)$/.test(alignmentLabel.title) && alignmentLabel.aria === alignmentLabel.title, alignmentLabel);
     const formatRow = page.locator('#labelFontRow');
-    for (const width of [360, 390]) {
+    for (const width of [320, 360, 390]) {
       await page.setViewportSize({ width, height: 844 });
       const buttons = await formatRow.locator('button').evaluateAll(buttons => buttons.map(button => {
         const { left, right, top, height } = button.getBoundingClientRect();
