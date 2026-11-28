@@ -237,6 +237,18 @@ async function keyboardDialog(page, openerSelector, modalSelector, closeSelector
     // Settings opened over the file panel must leave the nested panel keyboard-operable.
     await openOptions();
     await keyboardDialog(page, '#settingsBtn', '#settingsModal', '#settingsCloseBtn');
+    await page.locator('#settingsBtn').click();
+    const fullscreen = page.locator('#fullscreenToggle');
+    await fullscreen.check();
+    check(await page.evaluate(() => !!document.fullscreenElement), 'Fullscreen option should enter fullscreen');
+    await page.evaluate(() => document.exitFullscreen());
+    await fullscreen.waitFor({ state: 'visible' });
+    check(!await fullscreen.isChecked(), 'External fullscreen exit should update the option');
+    await page.evaluate(() => { document.documentElement.requestFullscreen = () => Promise.reject(new Error('denied')); });
+    await fullscreen.click();
+    await page.waitForFunction(() => !document.querySelector('#fullscreenToggle').disabled);
+    check(!await fullscreen.isChecked() && await page.locator('#fullscreenError').isVisible(), 'Denied fullscreen request should restore the option and show an error');
+    await page.locator('#settingsCloseBtn').click();
     await openOptions();
     const helpOpener = page.locator('#helpBtn');
     await helpOpener.focus();

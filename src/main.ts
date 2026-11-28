@@ -10234,6 +10234,29 @@ function initRuntime() {
   });
 
   // Settings modal handlers
+  const fullscreenToggle = document.getElementById('fullscreenToggle') as HTMLInputElement | null;
+  const fullscreenError = document.getElementById('fullscreenError');
+  const syncFullscreen = () => {
+    if (fullscreenToggle) fullscreenToggle.checked = !!document.fullscreenElement;
+  };
+  syncFullscreen();
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  fullscreenToggle?.addEventListener('change', async () => {
+    if (fullscreenError) fullscreenError.hidden = true;
+    fullscreenToggle.disabled = true;
+    try {
+      if (fullscreenToggle.checked && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else if (!fullscreenToggle.checked && document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+    } catch {
+      if (fullscreenError) fullscreenError.hidden = false;
+    } finally {
+      syncFullscreen();
+      fullscreenToggle.disabled = false;
+    }
+  });
   settingsBtn?.addEventListener('click', () => {
     if (settingsModal) {
       settingsModal.style.display = 'flex';

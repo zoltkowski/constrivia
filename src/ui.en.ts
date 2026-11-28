@@ -20,6 +20,8 @@ export const UI_EN: Record<string, { text?: string; title?: string; placeholder?
   tabBtnButtons: { text: 'Buttons' },
   tabBtnAppearance: { text: 'Theme' },
   showHintsLabel: { text: 'Show hints' },
+  fullscreenLabel: { text: 'Fullscreen mode' },
+  fullscreenError: { text: 'Could not change fullscreen mode. Your browser may not support it.' },
   autoStyleMenuLabel: { text: 'Auto-open style menu' },
   pointBasedConstructionModeLabel: { text: 'Construction mode' },
   pointBasedConstructionModeDescription: { text: 'Place free points with the Point tool. Geometric tools require existing points or objects; prisms and pyramids can be created by clicking the canvas.' },

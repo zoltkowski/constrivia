@@ -20,6 +20,8 @@ export const UI_PL: Record<string, { text?: string; title?: string; placeholder?
   tabBtnButtons: { text: 'Przyciski' },
   tabBtnAppearance: { text: 'Wygląd' },
   showHintsLabel: { text: 'Pokaż podpowiedzi' },
+  fullscreenLabel: { text: 'Tryb pełnoekranowy' },
+  fullscreenError: { text: 'Nie udało się zmienić trybu pełnoekranowego. Przeglądarka może go nie obsługiwać.' },
   autoStyleMenuLabel: { text: 'Automatycznie otwieraj styl' },
   pointBasedConstructionModeLabel: { text: 'Tryb konstrukcyjny' },
   pointBasedConstructionModeDescription: { text: 'Punkty swobodne stawiaj narzędziem Punkt. Narzędzia geometryczne wymagają wskazania istniejących punktów lub obiektów; graniastosłupy i ostrosłupy możesz tworzyć kliknięciem w płótno.' },
