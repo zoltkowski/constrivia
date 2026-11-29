@@ -1368,7 +1368,8 @@ async function compareSelectedHandwriting() {
   updateSelectionButtons();
   spatialHint('Rozpoznawanie pisma…', 'Recognizing handwriting…');
   try {
-    const { readings, failed } = await compareInk(source.paths);
+    const apiKey = document.querySelector<HTMLInputElement>('#openRouterOcrKey')?.value.trim();
+    const { readings, failed } = await compareInk(source.paths, apiKey);
     const current = extractInk(runtime.inkStrokes, ids);
     if (runtime !== originalDocument || !current || JSON.stringify(current.paths) !== JSON.stringify(source.paths)) {
       spatialHint('Pismo zmieniło się podczas odczytu. Zaznacz je ponownie.', 'Handwriting changed during recognition. Select it again.');

@@ -65,13 +65,26 @@ window.__ocrTest={state:()=>({runtime,selection:[...multiSelectedInkStrokes],bus
     await page.locator('#modeMultiselect').click();
     await line([[270,275],[510,345]]);
     assert.equal((await state()).selection.length,3);
+    await page.locator('#openRouterOcrKey').evaluate(input => { input.value = 'ocr-test-key'; });
+    let requests = 0;
+    await page.route('https://openrouter.ai/api/v1/chat/completions', async route => {
+      requests++;
+      const request = route.request();
+      assert.equal(request.headers().authorization, 'Bearer ocr-test-key');
+      const content = request.postDataJSON().messages[0].content;
+      assert.match(content.find(part => part.type === 'image_url').image_url.url, /^data:image\/png;base64,/);
+      await route.fulfill({ json: { choices: [{ message: { content: '∠ABC = α' } }] } });
+    });
     await page.route('**/ocr/paddle-v1/latin_dict.txt',route=>route.fulfill({status:503,body:'deliberate regression-test failure'}));
     if(!await page.locator('#recognizeInkBtn').isVisible()) await page.locator('#styleMenu').click();
     await page.locator('#recognizeInkBtn').click();
     await page.waitForFunction(()=>!window.__ocrTest.state().busy,{},{timeout:90000});
     s=await state(); labels=Object.values(s.runtime.labels);
-    assert.equal(labels.length,1,'A failed model leaves the independent geometry result available');
-    assert.ok(labels[0].text.startsWith('Offline geometry glyphs\n'));
+    assert.equal(requests,1);
+    assert.equal(labels.length,2,'Local and remote readings survive a Paddle failure');
+    assert.ok(labels.some(label=>label.text.startsWith('Offline geometry glyphs\n')));
+    assert.ok(labels.some(label=>label.text.endsWith('\n∠ABC = α')));
+    assert.ok(!await page.evaluate(()=>JSON.stringify(window.__ocrTest.save()).includes('ocr-test-key')));
     assert.match(await page.locator('#hintBar').textContent(),/PaddleOCR Latin/,'The missing engine is reported to the user');
     assert.deepEqual(s.runtime.inkStrokes,original);
     assert.equal(await page.locator('#recognizeInkBtn').isEnabled(),true,'The button recovers after an engine failure');

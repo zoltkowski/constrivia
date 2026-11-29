@@ -58,6 +58,8 @@ Object.assign(UI_EN, {
   appearanceImport: { text: 'Import theme' },
   appearancePaletteLabel: { text: 'Default Style menu palette' },
   topbarStyleShortcutsLabel: { text: 'Show Style shortcuts in the top toolbar' },
+  openRouterOcrLabel: { text: 'OpenRouter API key (optional)' },
+  openRouterOcrHelp: { text: 'With a key entered, OCR sends an image of the selected handwriting to Gemini 2.5 Flash-Lite via OpenRouter. The key lasts until you reload the page.' },
   exportImportDesc: { text: 'Save or load the full application configuration.' },
   themeDarkText: { text: 'Dark' },
   themeLightText: { text: 'Light' },

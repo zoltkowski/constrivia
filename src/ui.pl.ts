@@ -58,6 +58,8 @@ Object.assign(UI_PL, {
   appearanceImport: { text: 'Importuj motyw' },
   appearancePaletteLabel: { text: 'Domyślna paleta menu Styl' },
   topbarStyleShortcutsLabel: { text: 'Pokazuj skróty stylu na górnym pasku' },
+  openRouterOcrLabel: { text: 'Klucz API OpenRouter (opcjonalny)' },
+  openRouterOcrHelp: { text: 'Po wpisaniu klucza przycisk OCR wyśle obraz zaznaczonego pisma do Gemini 2.5 Flash-Lite przez OpenRouter. Klucz działa do odświeżenia strony.' },
   exportImportDesc: { text: 'Zapisz lub wczytaj pełną konfigurację aplikacji.' },
   themeDarkText: { text: 'Ciemny' },
   themeLightText: { text: 'Jasny' },
