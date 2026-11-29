@@ -16,6 +16,9 @@
     "test:ui:constructions": "node scripts/regression/classical-constructions.cjs all --verify",
     "test:ui:groups": "node scripts/regression/verify-object-groups.cjs",
     "test:ui:handwriting": "node scripts/regression/verify-handwriting-groups.cjs",
+    "test:ui:ocr": "node scripts/regression/verify-handwriting-ocr.cjs",
+    "test:ui:ocr-offline": "npm run build && node scripts/regression/verify-ocr-offline.cjs",
+    "test:ui:pressure": "node scripts/regression/verify-ink-pressure.cjs",
     "test:ui:symmetry": "node scripts/regression/verify-object-symmetry.cjs",
     "test:ui:inversion": "node scripts/regression/verify-inversion.cjs",
     "test:ui:multipage": "node scripts/regression/verify-multipage.cjs",
@@ -70,6 +73,7 @@
     "wrangler": "^4.54.0"
   },
   "dependencies": {
-    "fflate": "^0.8.2"
+    "fflate": "^0.8.2",
+    "onnxruntime-web": "^1.22.0"
   }
 }

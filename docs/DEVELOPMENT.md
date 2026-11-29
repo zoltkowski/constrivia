@@ -12,6 +12,12 @@ Handwriting automatically groups nearby strokes during one writing session using
 
 The older pre-consolidation local state is retained in Git history through the safety branch `codex/backup-local-20261016-grid`; it is a recovery snapshot, not a development checkout.
 
+### Comparing handwriting engines
+
+Select one or more ink strokes or handwriting groups and use **OCR** in the toolbar. Each successful engine creates an editable label below the ink with its name and transcription. Undo removes the comparison in one step. The production PWA caches the weights and runtime during its first online installation.
+
+The OCR stages live in `src/handwriting/`. Selection copies only the selected world-coordinate paths. The worker splits them into lines, normalizes coordinates and runs each registered engine. To add an engine, implement `OcrEngine` in `types.ts` and register the adapter in `recognition.worker.ts`. The adapter receives individual lines and returns plain text. `postprocess` in `pipeline.ts` receives the readings of all successful engines together, in line order. Add any combined reading there. Label creation and undo are handled separately in `addComparisonLabels`.
+
 In handwriting mode, standard pen barrel buttons and dedicated eraser tips temporarily erase ink on contact through Pointer Events (`pointerType: 'pen'`, button masks 2 and 32). Releasing the button during contact resumes writing as a new stroke. Hovering never erases; release, cancellation, changing tools and window blur clear the temporary override. The toolbar eraser toggle is preserved, and each eraser drag is a single Undo step. Device buttons must be exposed by the browser/driver as pen input.
 
 General settings include the default handwriting stroke width (0.1–50, initially 3). This device preference is saved locally and included as `defaultInkWidth` in configuration exports/imports. Changing it applies to future pen strokes without editing existing ink; the highlighter keeps its separate width and restores the pen preference when turned off. Style controls may still adjust the pen width for the current session without changing the saved default.

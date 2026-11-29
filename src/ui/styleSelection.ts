@@ -35,7 +35,7 @@ export type StyleSelectionDeps = {
   } | null;
   getAngleById: (id: ObjectId) => { id: ObjectId; style: any; label?: Label } | null;
   getLabelById: (id: ObjectId) => (Label & { id: ObjectId }) | null;
-  getInkStrokeById: (id: ObjectId) => { id: ObjectId; color: string; baseWidth: number } | null;
+  getInkStrokeById: (id: ObjectId) => { id: ObjectId; color: string; baseWidth: number; pressureEnabled?: boolean } | null;
   parseSegmentKey: (key: string) => { lineId: string; part: 'segment' | 'rayLeft' | 'rayRight'; seg?: number } | null;
   parseArcKey: (key: string) => { circleId: string; arcIdx: number; start?: string; end?: string } | null;
   arcKey: (circleId: string, startPointId: string, endPointId: string) => string;
@@ -199,7 +199,8 @@ export function createStyleSelectionHandlers(deps: StyleSelectionDeps) {
       return {
         sourceType: 'ink',
         color: stroke.color,
-        baseWidth: stroke.baseWidth
+        baseWidth: stroke.baseWidth,
+        pressureEnabled: stroke.pressureEnabled !== false
       };
     }
     return null;
@@ -439,6 +440,7 @@ export function createStyleSelectionHandlers(deps: StyleSelectionDeps) {
       if (stroke) {
         stroke.color = style.color;
         stroke.baseWidth = style.baseWidth;
+        stroke.pressureEnabled = style.pressureEnabled !== false;
         changed = true;
       }
     }

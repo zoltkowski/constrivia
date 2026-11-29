@@ -1643,7 +1643,7 @@ export function renderInkStroke(stroke: any, context: CanvasRenderingContext2D, 
     for (let i = 1; i < points.length; i++) {
       const prev = points[i - 1];
       const curr = points[i];
-      const avgPressure = Math.max(0.2, (prev.pressure + curr.pressure) * 0.5);
+      const avgPressure = stroke.pressureEnabled === false ? 1 : Math.max(0.2, (prev.pressure + curr.pressure) * 0.5);
       context.lineWidth = renderWidth(stroke.baseWidth * avgPressure);
       context.beginPath();
       context.moveTo(prev.x, prev.y);

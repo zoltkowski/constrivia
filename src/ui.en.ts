@@ -28,6 +28,8 @@ export const UI_EN: Record<string, { text?: string; title?: string; placeholder?
   objectMovementLockBtn: { title: 'Lock object movement', aria: 'Lock object movement' },
   penTouchModeLabel: { text: 'Pen mode: limit touch' },
   defaultInkWidthLabel: { text: 'Default handwriting stroke width' },
+  defaultInkPressureLabel: { text: 'Use pen pressure' },
+  styleInkPressureLabel: { text: 'Pen pressure' },
   penTouchAllowZoomLabel: { text: 'Zoom gestures' },
   penTouchAllowPanLabel: { text: 'Pan gestures' },
   penTouchOnlyInPenModeLabel: { text: 'Only in pen mode' },

@@ -59,6 +59,7 @@ export type CopiedStyle = {
   shadowOpacity?: number | null;
   arcRadiusOffset?: number;
   baseWidth?: number;
+  pressureEnabled?: boolean;
   tick?: TickLevel;
 };
 
@@ -96,6 +97,8 @@ export type InkStrokeRuntime = {
   points: InkPoint[];
   color: string;
   baseWidth: number;
+  /** Missing on older documents means pressure sensitivity is enabled. */
+  pressureEnabled?: boolean;
   hidden?: boolean;
   opacity?: number;
 };

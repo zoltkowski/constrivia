@@ -1,6 +1,9 @@
 // @ts-nocheck
 import { createObjectGroup, groupForObject, groupCollections, selectedObjectGroups, setObjectGroupSelection, expandObjectGroupSelection, restoreObjectGroups, applyObjectGroupStyle } from './core/objectGroups';
 import { HandwritingGrouper } from './core/handwritingGrouping';
+import { extractInk } from './handwriting/selection';
+import { compareInk } from './handwriting/compare';
+import { postprocess } from './handwriting/pipeline';
 import { PenButtonState, PenButtonToggle, usesAndroidPenButtons } from './canvas/penButtons';
 import { createObjectSymmetry, syncObjectSymmetries, validateObjectSymmetries, type SymmetryInput } from './core/objectSymmetry';
 import { triangleIncircle } from './core/triangleIncircle';
@@ -1320,10 +1323,71 @@ try {
   if (Number.isFinite(saved) && saved >= 0.1 && saved <= 50) defaultInkWidth = saved;
 } catch {}
 let inkBaseWidth = defaultInkWidth;
+const DEFAULT_INK_PRESSURE_KEY = 'defaultInkPressureEnabled';
+let defaultInkPressureEnabled = true;
+try { defaultInkPressureEnabled = localStorage.getItem(DEFAULT_INK_PRESSURE_KEY) !== 'false'; } catch {}
+let inkPressureEnabled = defaultInkPressureEnabled;
 const INK_PRESSURE_FALLBACK = 0.6;
 const INK_MIN_SAMPLE_PX = 0.6;
 let activeInkStroke: ActiveInkStroke | null = null;
 const handwritingGrouper = new HandwritingGrouper();
+let recognizingInk = false;
+
+function selectedHandwritingIds() {
+  if (selectedPointId || selectedLineId || selectedCircleId || selectedAngleId || selectedPolygonId ||
+      selectedSolidId || selectedLabel || multiSelectedPoints.size || multiSelectedLines.size ||
+      multiSelectedAngles.size || multiSelectedCircles.size || multiSelectedPolygons.size || multiSelectedLabels.size) {
+    return new Set<string>();
+  }
+  const ids = new Set(multiSelectedInkStrokes);
+  if (selectedInkStrokeId) ids.add(selectedInkStrokeId);
+  return ids;
+}
+
+function addComparisonLabels(results: ReturnType<typeof postprocess>, source: NonNullable<ReturnType<typeof extractInk>>) {
+  let top = source.bottom + 10 / zoomFactor;
+  for (const result of results) {
+    const text = result.engine + '\n' + result.text;
+    const height = getLabelScreenDimensions(ctx, { text }, labelFontSizePx).height / zoomFactor;
+    dispatchAction({ type: 'ADD', kind: 'label', payload: {
+      text, pos: { x: source.left, y: top + height / 2 }, textAlign: 'left', color: source.color, fontSize: 0
+    } });
+    top += height + 10 / zoomFactor;
+  }
+  draw();
+  pushHistory();
+}
+
+async function compareSelectedHandwriting() {
+  if (recognizingInk) return;
+  const ids = selectedHandwritingIds();
+  const source = extractInk(runtime.inkStrokes, ids);
+  if (!source) return;
+  const originalDocument = runtime;
+  recognizingInk = true;
+  updateSelectionButtons();
+  spatialHint('Rozpoznawanie pisma…', 'Recognizing handwriting…');
+  try {
+    const { readings, failed } = await compareInk(source.paths);
+    const current = extractInk(runtime.inkStrokes, ids);
+    if (runtime !== originalDocument || !current || JSON.stringify(current.paths) !== JSON.stringify(source.paths)) {
+      spatialHint('Pismo zmieniło się podczas odczytu. Zaznacz je ponownie.', 'Handwriting changed during recognition. Select it again.');
+      return;
+    }
+    const results = postprocess(readings);
+    if (results.length) addComparisonLabels(results, source);
+    const missing = failed.join(', ');
+    spatialHint(
+      `Utworzone etykiety: ${results.length}.${missing ? ' Brak odczytu: ' + missing + '.' : ''}`,
+      `Created labels: ${results.length}.${missing ? ' No reading: ' + missing + '.' : ''}`
+    );
+  } catch {
+    spatialHint('Nie udało się uruchomić rozpoznawania pisma.', 'Handwriting recognition could not start.');
+  } finally {
+    recognizingInk = false;
+    updateSelectionButtons();
+  }
+}
 type PinchState = {
   pointerIds: [number, number];
   initialDistance: number;
@@ -3099,6 +3163,7 @@ function beginInkStroke(ev: PointerEvent) {
     points: [point],
     color: currentInkColor(),
     baseWidth: inkBaseWidth,
+    pressureEnabled: inkPressureEnabled,
     opacity: highlighterActive ? highlighterAlpha : undefined
   };
   dispatchAction({ type: 'ADD', kind: 'ink', payload: stroke });
@@ -3169,6 +3234,14 @@ function releasePenEraser(pointerId: number) {
   resetEraserState();
   penEraserPointerId = null;
   updateSelectionButtons();
+}
+
+function setDefaultInkPressure(enabled: boolean) {
+  defaultInkPressureEnabled = inkPressureEnabled = enabled;
+  try { localStorage.setItem(DEFAULT_INK_PRESSURE_KEY, String(enabled)); } catch {}
+  const checkbox = document.querySelector<HTMLInputElement>('#defaultInkPressure');
+  if (checkbox) checkbox.checked = enabled;
+  updateStyleMenuValues();
 }
 
 function setDefaultInkWidth(value: number) {
@@ -8903,6 +8976,8 @@ function initRuntime() {
       setMeasurementPrecisionAngle: (v: number) => { measurementPrecisionAngle = v; try { localStorage.setItem('measurementPrecisionAngle', String(v)); } catch {} },
       getAutoOpenStyleMenu: () => getAutoOpenStyleMenu(),
       getDefaultInkWidth: () => defaultInkWidth,
+      getDefaultInkPressure: () => defaultInkPressureEnabled,
+      setDefaultInkPressure,
       setDefaultInkWidth,
       setAutoOpenStyleMenu: (v: boolean) => setAutoOpenStyleMenu(v),
       getPointBasedConstructionMode: () => getPointBasedConstructionMode(),
@@ -10438,6 +10513,26 @@ function initRuntime() {
   
   // Precision settings
   const defaultInkWidthInput = document.getElementById('defaultInkWidth') as HTMLInputElement | null;
+  const defaultInkPressureInput = document.getElementById('defaultInkPressure') as HTMLInputElement | null;
+  if (defaultInkPressureInput) {
+    defaultInkPressureInput.checked = defaultInkPressureEnabled;
+    defaultInkPressureInput.addEventListener('change', () => setDefaultInkPressure(defaultInkPressureInput.checked));
+  }
+  document.getElementById('styleInkPressure')?.addEventListener('change', (event) => {
+    const enabled = (event.target as HTMLInputElement).checked;
+    const ids = wholeObjectGroup() ? [...multiSelectedInkStrokes] : selectedInkStrokeId !== null ? [selectedInkStrokeId] : [];
+    if (ids.length) {
+      for (const id of ids) {
+        const stroke = runtime.inkStrokes[id];
+        if (stroke) stroke.pressureEnabled = enabled;
+      }
+      draw();
+      pushHistory();
+    } else {
+      inkPressureEnabled = enabled;
+    }
+    updateStyleMenuValues();
+  });
   if (defaultInkWidthInput) {
     defaultInkWidthInput.value = String(defaultInkWidth);
     defaultInkWidthInput.addEventListener('change', () => setDefaultInkWidth(Number(defaultInkWidthInput.value)));
@@ -10788,6 +10883,7 @@ function initRuntime() {
     }
   });
   
+  document.getElementById('recognizeInkBtn')?.addEventListener('click', compareSelectedHandwriting);
   document.getElementById('groupObjectsBtn')?.addEventListener('click', () => {
     if (createObjectGroup(runtime,currentCopySelection())) { clearSelectionState(); pushHistory(); updateSelectionButtons(); draw(); }
   });
@@ -12891,6 +12987,15 @@ function updateSelectionButtons() {
   const group = wholeObjectGroup(), groups = selectedGroups(), en = getLanguage() === 'en';
   const readOnlySymmetry=selectionHasSymmetry();
   const groupButton = document.getElementById('groupObjectsBtn');
+  const recognizeButton = document.querySelector<HTMLButtonElement>('#recognizeInkBtn');
+  if (recognizeButton) {
+    recognizeButton.style.display = selectedHandwritingIds().size ? 'inline-flex' : 'none';
+    recognizeButton.disabled = recognizingInk;
+    recognizeButton.title = en ? 'Convert handwriting to labels (compare engines)' : 'Zamień pismo na etykiety (porównaj silniki)';
+    recognizeButton.setAttribute('aria-label', recognizeButton.title);
+    recognizeButton.setAttribute('aria-busy', String(recognizingInk));
+    recognizeButton.textContent = recognizingInk ? '…' : 'OCR';
+  }
   if (groupButton) {
     (groupButton as HTMLButtonElement).disabled=readOnlySymmetry;
     groupButton.style.display = mode === 'multiselect' && hasMultiSelection() && !group ? 'inline-flex' : 'none';
@@ -14485,6 +14590,14 @@ function updateStyleMenuValues() {
   const styleVerticesGroup=document.getElementById('styleVerticesGroup');
   if(styleVerticesGroup)styleVerticesGroup.style.display='flex';
   // Show highlighter alpha control only when highlighter mode is active AND we're editing handwriting
+  const pressureStrokes = wholeObjectGroup() ? [...multiSelectedInkStrokes].map(id => runtime.inkStrokes[id]).filter(Boolean)
+    : selectedInkStrokeId !== null ? [runtime.inkStrokes[selectedInkStrokeId]].filter(Boolean) : [];
+  setRowVisible(document.getElementById('styleInkPressureRow'), !labelEditing && (pressureStrokes.length > 0 || mode === 'handwriting'));
+  const pressureInput = document.getElementById('styleInkPressure') as HTMLInputElement | null;
+  if (pressureInput) {
+    pressureInput.checked = pressureStrokes.length ? pressureStrokes[0].pressureEnabled !== false : inkPressureEnabled;
+    pressureInput.indeterminate = pressureStrokes.some(stroke => (stroke.pressureEnabled !== false) !== pressureInput.checked);
+  }
   setRowVisible(styleHighlighterAlphaRow, highlighterActive && editingInk && !labelEditing);
   if (highlighterActive && editingInk && highlighterAlphaInput) {
     highlighterAlphaInput.value = String(highlighterAlpha);

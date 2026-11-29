@@ -37,7 +37,7 @@ export class HandwritingGrouper {
     this.recent = { id: stroke.id, finishedAt: now };
     if (!previous || startedAt - previous.finishedAt > 6000 || startedAt < previous.finishedAt || now < startedAt || !(zoom > 0)) return;
     const old = runtime.inkStrokes[previous.id];
-    if (!old || old.hidden || stroke.hidden || old.color !== stroke.color || old.opacity !== stroke.opacity || old.baseWidth !== stroke.baseWidth) return;
+    if (!old || old.hidden || stroke.hidden || old.color !== stroke.color || old.opacity !== stroke.opacity || old.baseWidth !== stroke.baseWidth || (old.pressureEnabled !== false) !== (stroke.pressureEnabled !== false)) return;
     const group = groupForObject(runtime, 'inkStrokes', previous.id);
     if (previous.groupId !== group?.id) return;
     if (group && (group.id !== previous.groupId || group.locked || groupCollections.some(key => key !== 'inkStrokes' && (group.members[key]?.length ?? 0) > 0))) return;

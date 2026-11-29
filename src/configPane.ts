@@ -26,6 +26,8 @@ export function setupConfigPane(deps: {
   setMeasurementPrecisionAngle: (v: number) => void;
   getAutoOpenStyleMenu: () => boolean;
   getDefaultInkWidth: () => number;
+  getDefaultInkPressure: () => boolean;
+  setDefaultInkPressure: (enabled: boolean) => void;
   setDefaultInkWidth: (value: number) => void;
   setAutoOpenStyleMenu: (v: boolean) => void;
   getPointBasedConstructionMode: () => boolean;
@@ -848,7 +850,8 @@ export function setupConfigPane(deps: {
 
   function exportButtonConfiguration() {
     const config = { version: 1, buttonOrder: buttonOrder, multiButtons: buttonConfig.multiButtons, secondRow: buttonConfig.secondRow, secondRowTrigger: buttonConfig.secondRowTrigger ?? secondRowActivationMode, themeOverrides: getThemeOverridesSafeGlobal(), measurementPrecisionLength: deps.getMeasurementPrecisionLength(), measurementPrecisionAngle: deps.getMeasurementPrecisionAngle(), pointStyleMode: localStorage.getItem(deps.POINT_STYLE_MODE_KEY), autoOpenStyleMenu: deps.getAutoOpenStyleMenu(), pointBasedConstructionMode: deps.getPointBasedConstructionMode() };
-    const defaultName = `constrivia-${getTimestampString()}`; deps.initCloudSaveUI({ ...config, grid: deps.getGridSettings(), defaultInkWidth: deps.getDefaultInkWidth() }, defaultName, '.config');
+    const defaultName = `constrivia-${getTimestampString()}`; deps.initCloudSaveUI({ ...config, grid: deps.getGridSettings(),
+      defaultInkWidth: deps.getDefaultInkWidth(), defaultInkPressureEnabled: deps.getDefaultInkPressure() }, defaultName, '.config');
   }
 
   function importButtonConfiguration(jsonString: string) {
@@ -871,6 +874,7 @@ export function setupConfigPane(deps: {
       if (config.pointStyleMode === 'filled' || config.pointStyleMode === 'hollow') setDefaultPointFillMode(config.pointStyleMode);
       if (typeof config.autoOpenStyleMenu === 'boolean') deps.setAutoOpenStyleMenu(config.autoOpenStyleMenu);
       if (typeof config.defaultInkWidth === 'number') deps.setDefaultInkWidth(config.defaultInkWidth);
+      if (typeof config.defaultInkPressureEnabled === 'boolean') deps.setDefaultInkPressure(config.defaultInkPressureEnabled);
       if (typeof config.pointBasedConstructionMode === 'boolean') deps.setPointBasedConstructionMode(config.pointBasedConstructionMode);
       sanitizeButtonConfig();
       saveButtonConfigToStorage(); saveButtonOrder(); applyButtonConfiguration(); reinitToolButtons(); const toolbarMain = document.getElementById('toolbarMainRow'); if (toolbarMain) { toolbarMain.addEventListener('click', (e) => { const target = e.target as HTMLElement | null; if (!target) return; const btn = target.closest('button') as HTMLButtonElement | null; if (!btn) return; if (btn.id === 'modeIntersection') { deps.handleToolClick('intersection'); } }); }

@@ -28,6 +28,8 @@ export const UI_PL: Record<string, { text?: string; title?: string; placeholder?
   objectMovementLockBtn: { title: 'Blokada przesuwania obiektów', aria: 'Blokada przesuwania obiektów' },
   penTouchModeLabel: { text: 'Tryb pióra: ogranicz dotyk' },
   defaultInkWidthLabel: { text: 'Domyślna grubość pisma odręcznego' },
+  defaultInkPressureLabel: { text: 'Uwzględniaj siłę nacisku' },
+  styleInkPressureLabel: { text: 'Nacisk pióra' },
   penTouchAllowZoomLabel: { text: 'Gesty zoom' },
   penTouchAllowPanLabel: { text: 'Gesty przesuwania' },
   penTouchOnlyInPenModeLabel: { text: 'Tylko w trybie pióra' },

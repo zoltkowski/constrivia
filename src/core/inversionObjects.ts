@@ -210,7 +210,7 @@ export function syncInversionObjects(r:ConstructionRuntime):boolean {
     }else if(key==='labels'){
       const p=invertPosition(source.pos,mirror);image.pos=p??image.pos;image.text=source.text;image.textStyles=clone(source.textStyles);image.fontSize=source.fontSize;image.color=source.color;image.hidden=source.hidden||!p;delete image.measurement;
     }else if(key==='inkStrokes'){
-      image.points=inverseInk(source.points,mirror);image.color=source.color;image.baseWidth=source.baseWidth;image.opacity=source.opacity;image.hidden=source.hidden||!image.points.length;
+      image.points=inverseInk(source.points,mirror);image.color=source.color;image.baseWidth=source.baseWidth;image.pressureEnabled=source.pressureEnabled;image.opacity=source.opacity;image.hidden=source.hidden||!image.points.length;
     }
   }
   return changed;

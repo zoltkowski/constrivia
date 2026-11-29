@@ -1,5 +1,5 @@
 /* sw.js */
-const CACHE_VERSION = "v7"; // podbij przy zmianach SW
+const CACHE_VERSION = "v8"; // podbij przy zmianach SW
 const CACHE_STATIC = `constrivia-static-${CACHE_VERSION}`;
 const CACHE_HTML = `constrivia-html-${CACHE_VERSION}`;
 
@@ -9,6 +9,10 @@ const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/icon.svg",
   "/styles.css",       // jeśli faktycznie istnieje jako stały plik
+  "/ocr/paddle-v1/latin-rec.onnx",
+  "/ocr/paddle-v1/latin_dict.txt",
+  "/ocr/paddle-v1/ort-wasm-simd-threaded.wasm",
+  "/ocr/paddle-v1/ort-wasm-simd-threaded.mjs",
 ];
 
 // Helper: best-effort precache (żeby 1 brakujący plik nie psuł instalacji)
@@ -31,7 +35,13 @@ async function openCache(cacheName) {
   try { return await caches.open(cacheName); } catch (_) { return null; }
 }
 async function readCache(cache, req) {
-  try { return cache ? await cache.match(req) : null; } catch (_) { return null; }
+  try {
+    // The module loader can send a different Origin header than install-time
+    // fetch. Both requests address the same immutable, same-origin asset.
+    const path = new URL(typeof req === 'string' ? req : req.url, self.location.origin).pathname;
+    const ignoreVary = path.startsWith('/assets/') || path.startsWith('/ocr/');
+    return cache ? await cache.match(req, { ignoreVary }) : null;
+  } catch (_) { return null; }
 }
 async function writeCache(cache, req, res) {
   try { if (cache) await cache.put(req, res.clone()); } catch (_) { /* best effort */ }
