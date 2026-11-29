@@ -124,12 +124,17 @@ async function keyboardDialog(page, openerSelector, modalSelector, closeSelector
       'The new color should be reflected on the toolbar color button');
     check(await page.locator('#styleColorRow [data-slot]:visible').count() === 0,
       'Colors shown in the toolbar should not be duplicated in Style');
+    const slot = page.locator('#topbarStyleShortcuts');
+    await slot.evaluate(el => { el.style.maxWidth = '80px'; });
+    await toolbarColorPicker.waitFor({ state: 'hidden' });
+    check(await slot.locator('.color-btn:visible').count() === 0 && await highlighter.isVisible(),
+      'Space for one tile should show the highlighter and keep the palette together');
+    await slot.evaluate(el => { el.style.removeProperty('max-width'); });
     await page.setViewportSize({ width: 330, height: 850 });
     await page.waitForFunction(() =>
-      document.querySelectorAll('#topbarStyleShortcuts > :not([hidden]) .color-btn:not(.custom-color-btn)').length < 5);
-    const shortcutCount = await page.locator('#topbarStyleShortcuts .color-btn:not(.custom-color-btn):visible').count();
-    check(await page.locator('#styleColorRow [data-slot]:visible').count() === 5 - shortcutCount,
-      'Style should contain the remaining colors after resizing');
+      document.querySelectorAll('#topbarStyleShortcuts > :not([hidden]) .color-btn').length === 0);
+    check(await page.locator('#styleColorRow [data-slot]:visible, #customColorBtn:visible').count() === 6,
+      'The whole palette should return to Style when it cannot fit in the toolbar');
     const narrowStyle = await page.locator('#styleMenuContainer .dropdown-menu').evaluate(menu => ({
       right: menu.getBoundingClientRect().right,
       viewport: window.innerWidth,
@@ -139,6 +144,8 @@ async function keyboardDialog(page, openerSelector, modalSelector, closeSelector
     check(narrowStyle.right <= narrowStyle.viewport && narrowStyle.colorRows.length === 1,
       'The style menu and its horizontal palette should fit the narrow viewport', narrowStyle);
     await page.setViewportSize({ width: 1100, height: 850 });
+    await page.waitForFunction(() =>
+      document.querySelectorAll('#topbarStyleShortcuts > :not([hidden]) .color-btn').length === 6);
     await page.locator('#topbarStyleShortcutsToggle').evaluate(input => {
       input.checked = false;
       input.dispatchEvent(new Event('change'));

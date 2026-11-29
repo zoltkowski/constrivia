@@ -23,8 +23,8 @@ export function createTopbarStyleShortcuts(slot: HTMLElement, menu: HTMLElement,
     for (const group of groups) group.element.hidden = false;
     const widths = groups.map(group => group.element.getBoundingClientRect().width + gap);
     groups.forEach((group, index) => {
-      remaining -= widths[index];
-      group.element.hidden = remaining < 0;
+      group.element.hidden = widths[index] > remaining;
+      if (!group.element.hidden) remaining -= widths[index];
       for (const source of group.sources) {
         source.classList.toggle('in-topbar-style-shortcuts', !group.element.hidden);
       }
@@ -36,7 +36,7 @@ export function createTopbarStyleShortcuts(slot: HTMLElement, menu: HTMLElement,
       ? shortcuts[context].flatMap(selector => {
         const sources = Array.from(menu.querySelectorAll<HTMLButtonElement>(selector))
           .filter(button => !button.hidden && button.style.display !== 'none');
-        return selector === colors ? sources.map(button => [button]) : sources.length ? [sources] : [];
+        return sources.length ? [sources] : [];
       }) : [];
     if (sourceGroups.length !== groups.length || sourceGroups.some((sources, index) =>
       sources.length !== groups[index].sources.length ||

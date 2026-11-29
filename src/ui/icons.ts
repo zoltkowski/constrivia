@@ -184,7 +184,7 @@ export const UI_ICON_DEFS = {
   },
   highlighter: {
     viewBox: '0 0 24 24',
-    markup: '<path d="M2 21s4-4 6-4 3 1 5 1 6-4 6-4 2-2 2-3-1-2-1-2l-6 6s-1 1-3 1-3-1-3-1L2 21z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    markup: '<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m7 12 9-9a1.5 1.5 0 0 1 2 0l3 3a1.5 1.5 0 0 1 0 2l-9 9z"/><path d="m7 12-2 4 3 3 4-2"/></g><path d="m5 16-3 4h5l1-1z" fill="currentColor"/><path d="M2 22h12" stroke="currentColor" stroke-width="2"/>'
   },
   'icon-minus': { viewBox: '0 0 24 24', markup: '<line x1="6" y1="12" x2="18" y2="12" />' },
   'icon-plus': { viewBox: '0 0 24 24', markup: '<line x1="6" y1="12" x2="18" y2="12" /> <line x1="12" y1="6" x2="12" y2="18" />' },
