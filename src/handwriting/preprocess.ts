@@ -17,7 +17,7 @@ export function prepareLines(paths: InkPoint[][]): PreparedLine[] {
   const heights = boxes.map(b => b.bottom - b.top).filter(h => h > 0).sort((a, b) => a - b);
   const widths = boxes.map(b => b.right - b.left).sort((a, b) => a - b);
   // An equals sign can consist entirely of zero-height strokes.
-  const gap = Math.max(heights[Math.floor(heights.length / 2)] ?? 0,
+  const gap = (heights[Math.floor(heights.length / 2)] ??
     widths[Math.floor(widths.length / 2)] ?? 0) * 0.35;
   const bands: { bottom: number; boxes: typeof boxes }[] = [];
   for (const box of boxes) {

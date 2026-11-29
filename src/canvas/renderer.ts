@@ -1242,7 +1242,11 @@ export function renderPoints(
     ctx.translate(p.x, p.y);
     ctx.scale(1 / zoomFactor, 1 / zoomFactor);
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    // Render subpixel filled dots with area-weighted opacity. Some canvas
+    // backends discard very small arcs entirely between pixel centres.
+    const subpixel = !pStyle.hollow && r < 1;
+    if (subpixel) ctx.globalAlpha *= r * r;
+    ctx.arc(0, 0, subpixel ? 1 : r, 0, Math.PI * 2);
     if (pStyle.hollow) {
       ctx.strokeStyle = pStyle.color;
       const outlineWidth = Math.min(r, Math.max(1, r * 0.45));

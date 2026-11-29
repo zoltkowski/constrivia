@@ -21,6 +21,11 @@ describe('handwriting comparison', () => {
     expect(lines[0].strokes[0][0]).toEqual({ x: 0, y: 0 });
   });
 
+  it('separates wide cursive lines written in single strokes', () => {
+    const lines = [0, 30].map(y => [{ x: 0, y }, { x: 50, y: y + 15 }, { x: 100, y }]);
+    expect(prepareLines(lines)).toHaveLength(2);
+  });
+
   it('preserves model and line boundaries, even when another engine has no result', async () => {
     const lines = prepareLines([0, 100].map(y => [{ x: 2, y }, { x: 3, y: y + 10 }]));
     const comparison = await recognizeLines(lines, [
