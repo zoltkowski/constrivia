@@ -26,7 +26,16 @@ const { chromium } = require('playwright');
       const data = new DataTransfer(); data.items.add(new File([blob], 'text.png', { type: 'image/png' }));
       document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
     });
-    await paste();
+    assert.equal(await page.locator('#recognizeInkBtn').isVisible(), true, 'OCR button should be visible before pasting');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'read', { configurable: true, value: async () => {
+        const canvas = document.createElement('canvas'); canvas.width = 100; canvas.height = 40;
+        const ctx = canvas.getContext('2d'); ctx.fillStyle = 'white'; ctx.fillRect(0, 0, 100, 40); ctx.fillStyle = 'black'; ctx.fillText('Test', 5, 20);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve));
+        return [{ types: ['image/png'], getType: async () => blob }];
+      } });
+    });
+    await page.locator('#recognizeInkBtn').click();
     await page.waitForFunction(() => !window.__imageTest.state().busy && Object.keys(window.__imageTest.state().runtime.labels).length === 1, null, { timeout: 30000 });
     let label = Object.values((await page.evaluate(() => window.__imageTest.state())).runtime.labels)[0];
     assert.equal(label.text, 'Treść zadania\nAB = 2');

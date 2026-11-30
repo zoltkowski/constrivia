@@ -1392,6 +1392,25 @@ async function convertSelectedHandwriting() {
     updateSelectionButtons();
   }
 }
+async function readClipboardImage() {
+  try {
+    if (!navigator.clipboard?.read) throw new Error('Clipboard read unavailable');
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      const type = item.types.find(value => value.startsWith('image/'));
+      if (type) {
+        clipboardImage = await item.getType(type);
+        updateSelectionButtons();
+        await convertClipboardImage();
+        return;
+      }
+    }
+    spatialHint('W schowku nie ma obrazu. Skopiuj obraz i spróbuj ponownie.', 'There is no image in the clipboard. Copy an image and try again.');
+  } catch {
+    spatialHint('Nie można odczytać schowka. Zezwól na dostęp lub wklej obraz skrótem Ctrl+V.', 'Cannot read the clipboard. Allow access or paste the image with Ctrl+V.');
+  }
+}
+
 async function convertClipboardImage() {
   if (!clipboardImage || recognizingInk || (!localOcrEnabled && !onlineOcrEnabled)) return;
   const apiKey = onlineOcrEnabled ? document.querySelector<HTMLInputElement>('#openRouterOcrKey')?.value.trim() : undefined;
@@ -10954,7 +10973,8 @@ function initRuntime() {
   
   document.getElementById('recognizeInkBtn')?.addEventListener('click', () => {
     if (clipboardImage) void convertClipboardImage();
-    else void convertSelectedHandwriting();
+    else if (selectedHandwritingIds().size) void convertSelectedHandwriting();
+    else void readClipboardImage();
   });
   document.addEventListener('paste', event => {
     const target = event.target as HTMLElement | null;
@@ -13072,9 +13092,9 @@ function updateSelectionButtons() {
   const groupButton = document.getElementById('groupObjectsBtn');
   const recognizeButton = document.querySelector<HTMLButtonElement>('#recognizeInkBtn');
   if (recognizeButton) {
-    recognizeButton.style.display = (localOcrEnabled || onlineOcrEnabled) && (clipboardImage || selectedHandwritingIds().size) ? 'inline-flex' : 'none';
+    recognizeButton.style.display = (localOcrEnabled || onlineOcrEnabled) && (clipboardImage || selectedHandwritingIds().size || !anySelection) ? 'inline-flex' : 'none';
     recognizeButton.disabled = recognizingInk;
-    recognizeButton.title = clipboardImage ? (en ? 'Recognize text from clipboard image' : 'Rozpoznaj tekst z obrazu ze schowka') : (en ? 'Convert handwriting to a label' : 'Zamień pismo na etykietę');
+    recognizeButton.title = !clipboardImage && selectedHandwritingIds().size ? (en ? 'Convert handwriting to a label' : 'Zamień pismo na etykietę') : (en ? 'Recognize text from clipboard image' : 'Rozpoznaj tekst z obrazu ze schowka');
     recognizeButton.setAttribute('aria-label', recognizeButton.title);
     recognizeButton.setAttribute('aria-busy', String(recognizingInk));
   }
