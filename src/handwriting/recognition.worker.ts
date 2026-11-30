@@ -6,5 +6,6 @@ import type { InkPoint } from './types';
 
 self.onmessage = async (event: MessageEvent<InkPoint[][]>) => {
   const lines = prepareLines(event.data);
-  self.postMessage(await recognizeLines(lines, [glyphEngine, paddleEngine]));
+  const paddle = await recognizeLines(lines, [paddleEngine]);
+  self.postMessage(paddle.readings.length ? paddle : await recognizeLines(lines, [glyphEngine]));
 };

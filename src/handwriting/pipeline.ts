@@ -20,8 +20,16 @@ export async function recognizeLines(lines: PreparedLine[], engines: readonly Oc
 // All independent readings reach this stage together so a future combiner can
 // use the original per-line alternatives without coupling engines to the UI.
 export function postprocess(readings: Reading[]) {
-  return readings.map(r => ({
-    engine: r.name,
-    text: r.lines.map(s => s.normalize('NFC').trim()).join('\n').trim(),
-  })).filter(r => r.text);
+  return readings.map(r => {
+    const source = r.lines.map(s => s.normalize('NFC').trim()).join('\n').trim();
+    const vectors: { start: number; end: number; vector: true }[] = [];
+    let removed = 0;
+    const text = r.id === 'openrouter' ? source.replace(/<vec>([^<>\n]+)<\/vec>/g, (match, span: string, index: number) => {
+      const start = index - removed;
+      vectors.push({ start, end: start + span.length, vector: true });
+      removed += match.length - span.length;
+      return span;
+    }) : source;
+    return { engine: r.name, text, ...(vectors.length && { vectors }) };
+  }).filter(r => r.text);
 }

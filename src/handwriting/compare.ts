@@ -1,4 +1,5 @@
-import type { Comparison, InkPoint } from './types';
+import type { Comparison, InkPoint, Reading } from './types';
+import { postprocess } from './pipeline';
 import { recognizeOpenRouter, OPENROUTER_MODEL } from './openrouter';
 
 function compareOffline(paths: InkPoint[][]): Promise<Comparison> {
@@ -16,7 +17,7 @@ function compareOffline(paths: InkPoint[][]): Promise<Comparison> {
   });
 }
 
-async function compareOnline(paths: InkPoint[][], key: string): Promise<Comparison> {
+async function readOnline(paths: InkPoint[][], key: string): Promise<Reading> {
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   for (const stroke of paths) for (const p of stroke) {
     left = Math.min(left, p.x);
@@ -45,14 +46,17 @@ async function compareOnline(paths: InkPoint[][], key: string): Promise<Comparis
     }
   }
   const text = await recognizeOpenRouter(canvas.toDataURL('image/png'), key, AbortSignal.timeout(60000));
-  return { readings: [{ id: 'openrouter', name: OPENROUTER_MODEL, lines: text.split('\n') }], failed: [] };
+  return { id: 'openrouter', name: OPENROUTER_MODEL, lines: text.split('\n') };
 }
 
-export async function compareInk(paths: InkPoint[][], key?: string): Promise<Comparison> {
-  if (!key) return compareOffline(paths);
-  const [offline, online] = await Promise.allSettled([compareOffline(paths), compareOnline(paths, key)]);
-  const result: Comparison = offline.status === 'fulfilled' ? offline.value : { readings: [], failed: ['Offline OCR'] };
-  if (online.status === 'fulfilled') result.readings.push(...online.value.readings);
-  else result.failed.push(online.reason instanceof Error ? online.reason.message : 'OpenRouter');
-  return result;
+export async function recognizeInk(paths: InkPoint[][], key?: string) {
+  if (key) {
+    try {
+      const [result] = postprocess([await readOnline(paths, key)]);
+      if (result) return result;
+    } catch (error) {
+      console.warn('Online handwriting recognition failed; trying offline', error);
+    }
+  }
+  return postprocess((await compareOffline(paths)).readings)[0];
 }

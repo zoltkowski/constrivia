@@ -2,8 +2,7 @@
 import { createObjectGroup, groupForObject, groupCollections, selectedObjectGroups, setObjectGroupSelection, expandObjectGroupSelection, restoreObjectGroups, applyObjectGroupStyle } from './core/objectGroups';
 import { HandwritingGrouper } from './core/handwritingGrouping';
 import { extractInk } from './handwriting/selection';
-import { compareInk } from './handwriting/compare';
-import { postprocess } from './handwriting/pipeline';
+import { recognizeInk } from './handwriting/compare';
 import { PenButtonState, PenButtonToggle, usesAndroidPenButtons } from './canvas/penButtons';
 import { createObjectSymmetry, syncObjectSymmetries, validateObjectSymmetries, type SymmetryInput } from './core/objectSymmetry';
 import { triangleIncircle } from './core/triangleIncircle';
@@ -1344,21 +1343,7 @@ function selectedHandwritingIds() {
   return ids;
 }
 
-function addComparisonLabels(results: ReturnType<typeof postprocess>, source: NonNullable<ReturnType<typeof extractInk>>) {
-  let top = source.bottom + 10 / zoomFactor;
-  for (const result of results) {
-    const text = result.engine + '\n' + result.text;
-    const height = getLabelScreenDimensions(ctx, { text }, labelFontSizePx).height / zoomFactor;
-    dispatchAction({ type: 'ADD', kind: 'label', payload: {
-      text, pos: { x: source.left, y: top + height / 2 }, textAlign: 'left', color: source.color, fontSize: 0
-    } });
-    top += height + 10 / zoomFactor;
-  }
-  draw();
-  pushHistory();
-}
-
-async function compareSelectedHandwriting() {
+async function convertSelectedHandwriting() {
   if (recognizingInk) return;
   const ids = selectedHandwritingIds();
   const source = extractInk(runtime.inkStrokes, ids);
@@ -1369,19 +1354,27 @@ async function compareSelectedHandwriting() {
   spatialHint('Rozpoznawanie pisma…', 'Recognizing handwriting…');
   try {
     const apiKey = document.querySelector<HTMLInputElement>('#openRouterOcrKey')?.value.trim();
-    const { readings, failed } = await compareInk(source.paths, apiKey);
+    const result = await recognizeInk(source.paths, apiKey);
     const current = extractInk(runtime.inkStrokes, ids);
     if (runtime !== originalDocument || !current || JSON.stringify(current.paths) !== JSON.stringify(source.paths)) {
       spatialHint('Pismo zmieniło się podczas odczytu. Zaznacz je ponownie.', 'Handwriting changed during recognition. Select it again.');
       return;
     }
-    const results = postprocess(readings);
-    if (results.length) addComparisonLabels(results, source);
-    const missing = failed.join(', ');
-    spatialHint(
-      `Utworzone etykiety: ${results.length}.${missing ? ' Brak odczytu: ' + missing + '.' : ''}`,
-      `Created labels: ${results.length}.${missing ? ' No reading: ' + missing + '.' : ''}`
-    );
+    if (!result) {
+      spatialHint('Nie udało się rozpoznać pisma.', 'Handwriting could not be recognized.');
+      return;
+    }
+    dispatchAction({ type: 'ADD', kind: 'label', payload: {
+      text: result.text, textStyles: result.vectors,
+      pos: { x: source.left, y: (source.top + source.bottom) / 2 },
+      textAlign: 'left', color: source.color, fontSize: 0
+    } });
+    for (const id of ids) delete runtime.inkStrokes[id];
+    selectedInkStrokeId = null;
+    clearMultiSelection();
+    pushHistory();
+    draw();
+    spatialHint('Zamieniono pismo na etykietę.', 'Handwriting converted to a label.');
   } catch {
     spatialHint('Nie udało się uruchomić rozpoznawania pisma.', 'Handwriting recognition could not start.');
   } finally {
@@ -10884,7 +10877,7 @@ function initRuntime() {
     }
   });
   
-  document.getElementById('recognizeInkBtn')?.addEventListener('click', compareSelectedHandwriting);
+  document.getElementById('recognizeInkBtn')?.addEventListener('click', convertSelectedHandwriting);
   document.getElementById('groupObjectsBtn')?.addEventListener('click', () => {
     if (createObjectGroup(runtime,currentCopySelection())) { clearSelectionState(); pushHistory(); updateSelectionButtons(); draw(); }
   });
@@ -12992,7 +12985,7 @@ function updateSelectionButtons() {
   if (recognizeButton) {
     recognizeButton.style.display = selectedHandwritingIds().size ? 'inline-flex' : 'none';
     recognizeButton.disabled = recognizingInk;
-    recognizeButton.title = en ? 'Convert handwriting to labels (compare engines)' : 'Zamień pismo na etykiety (porównaj silniki)';
+    recognizeButton.title = en ? 'Convert handwriting to a label' : 'Zamień pismo na etykietę';
     recognizeButton.setAttribute('aria-label', recognizeButton.title);
     recognizeButton.setAttribute('aria-busy', String(recognizingInk));
     recognizeButton.textContent = recognizingInk ? '…' : 'OCR';

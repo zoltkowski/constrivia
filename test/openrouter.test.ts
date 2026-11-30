@@ -16,6 +16,7 @@ describe('OpenRouter handwriting recognition', () => {
     const body = JSON.parse(options.body);
     expect(body.model).toBe(OPENROUTER_MODEL);
     expect(body.messages[0].content[0].text).toContain('∠');
+    expect(body.messages[0].content[0].text).toContain('∡');
     expect(body.messages[0].content[1]).toEqual({ type: 'image_url', image_url: { url: 'data:image/png;base64,YQ==' } });
   });
 
