@@ -12,6 +12,8 @@ Handwriting automatically groups nearby strokes during one writing session using
 
 The older pre-consolidation local state is retained in Git history through the safety branch `codex/backup-local-20261016-grid`; it is a recovery snapshot, not a development checkout.
 
+The general settings include an optional symbol palette that opens automatically when a label is selected for editing. It can still be closed manually for the current selection. The preference is stored locally and included in configuration export/import.
+
 ### OCR
 
 Select handwriting and use **OCR** in the toolbar, or use the OCR toolbar button to read an image from the system clipboard. The browser may request clipboard permission; alternatively, paste the image with Ctrl+V outside a text field. A pasted image makes the OCR button available; select it to recognize the image. The button hides after a successful reading. Its adjacent × clears the system clipboard and hides the button. When clipboard read permission is already granted, returning to the page with a different image reveals it again; otherwise Ctrl+V reveals it without background clipboard access. The result is an editable label and a single Undo step. OCR respects the local and online settings: OpenRouter is tried first when enabled and a key is present, with local PaddleOCR as fallback when enabled. The local image recognizer segments simple horizontal text lines; complex layouts and formulas may need online recognition. Images sent to OpenRouter leave the device.

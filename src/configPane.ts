@@ -25,6 +25,8 @@ export function setupConfigPane(deps: {
   getMeasurementPrecisionAngle: () => number;
   setMeasurementPrecisionAngle: (v: number) => void;
   getAutoOpenStyleMenu: () => boolean;
+  getAutoLabelSymbols: () => boolean;
+  setAutoLabelSymbols: (enabled: boolean) => void;
   getDefaultInkWidth: () => number;
   getDefaultInkPressure: () => boolean;
   setDefaultInkPressure: (enabled: boolean) => void;
@@ -849,7 +851,7 @@ export function setupConfigPane(deps: {
   function getDateString() { const now = new Date(); const pad = (n: number) => n.toString().padStart(2, '0'); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; }
 
   function exportButtonConfiguration() {
-    const config = { version: 1, buttonOrder: buttonOrder, multiButtons: buttonConfig.multiButtons, secondRow: buttonConfig.secondRow, secondRowTrigger: buttonConfig.secondRowTrigger ?? secondRowActivationMode, themeOverrides: getThemeOverridesSafeGlobal(), measurementPrecisionLength: deps.getMeasurementPrecisionLength(), measurementPrecisionAngle: deps.getMeasurementPrecisionAngle(), pointStyleMode: localStorage.getItem(deps.POINT_STYLE_MODE_KEY), autoOpenStyleMenu: deps.getAutoOpenStyleMenu(), pointBasedConstructionMode: deps.getPointBasedConstructionMode() };
+    const config = { version: 1, buttonOrder: buttonOrder, multiButtons: buttonConfig.multiButtons, secondRow: buttonConfig.secondRow, secondRowTrigger: buttonConfig.secondRowTrigger ?? secondRowActivationMode, themeOverrides: getThemeOverridesSafeGlobal(), measurementPrecisionLength: deps.getMeasurementPrecisionLength(), measurementPrecisionAngle: deps.getMeasurementPrecisionAngle(), pointStyleMode: localStorage.getItem(deps.POINT_STYLE_MODE_KEY), autoOpenStyleMenu: deps.getAutoOpenStyleMenu(), autoLabelSymbols: deps.getAutoLabelSymbols(), pointBasedConstructionMode: deps.getPointBasedConstructionMode() };
     const defaultName = `constrivia-${getTimestampString()}`; deps.initCloudSaveUI({ ...config, grid: deps.getGridSettings(),
       defaultInkWidth: deps.getDefaultInkWidth(), defaultInkPressureEnabled: deps.getDefaultInkPressure() }, defaultName, '.config');
   }
@@ -873,6 +875,7 @@ export function setupConfigPane(deps: {
       if (typeof config.measurementPrecisionAngle === 'number') { deps.setMeasurementPrecisionAngle(config.measurementPrecisionAngle); localStorage.setItem('measurementPrecisionAngle', config.measurementPrecisionAngle.toString()); }
       if (config.pointStyleMode === 'filled' || config.pointStyleMode === 'hollow') setDefaultPointFillMode(config.pointStyleMode);
       if (typeof config.autoOpenStyleMenu === 'boolean') deps.setAutoOpenStyleMenu(config.autoOpenStyleMenu);
+      if (typeof config.autoLabelSymbols === 'boolean') deps.setAutoLabelSymbols(config.autoLabelSymbols);
       if (typeof config.defaultInkWidth === 'number') deps.setDefaultInkWidth(config.defaultInkWidth);
       if (typeof config.defaultInkPressureEnabled === 'boolean') deps.setDefaultInkPressure(config.defaultInkPressureEnabled);
       if (typeof config.pointBasedConstructionMode === 'boolean') deps.setPointBasedConstructionMode(config.pointBasedConstructionMode);

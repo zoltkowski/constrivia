@@ -1816,6 +1816,15 @@ let styleRayGroup: HTMLElement | null = null;
 let styleTickGroup: HTMLElement | null = null;
 let styleTickButton: HTMLButtonElement | null = null;
 let styleTypeGap: HTMLElement | null = null;
+const AUTO_LABEL_SYMBOLS_KEY = 'geometry.autoLabelSymbols';
+let autoLabelSymbols = false;
+try { autoLabelSymbols = localStorage.getItem(AUTO_LABEL_SYMBOLS_KEY) === 'true'; } catch {}
+function setAutoLabelSymbols(value: boolean) {
+  autoLabelSymbols = value;
+  try { localStorage.setItem(AUTO_LABEL_SYMBOLS_KEY, String(value)); } catch {}
+  const toggle = document.querySelector<HTMLInputElement>('#autoLabelSymbolsToggle');
+  if (toggle) toggle.checked = value;
+}
 let labelGreekVisible = false;
 let labelGreekUppercase = false;
 // Predefined letter sets (unified definitions)
@@ -7815,6 +7824,7 @@ function exportButtonConfiguration() {
     measurementPrecisionAngle: measurementPrecisionAngle,
     pointStyleMode: defaultPointFillMode,
     autoOpenStyleMenu: autoOpenStyleMenu,
+    autoLabelSymbols: autoLabelSymbols,
     pointBasedConstructionMode: pointBasedConstructionMode,
     penTouchSettings: {
       enabled: penTouchModeEnabled,
@@ -7923,6 +7933,7 @@ function importButtonConfiguration(jsonString: string) {
     if (typeof config.autoOpenStyleMenu === 'boolean') {
       setAutoOpenStyleMenu(config.autoOpenStyleMenu);
     }
+    if (typeof config.autoLabelSymbols === 'boolean') setAutoLabelSymbols(config.autoLabelSymbols);
     if (typeof config.pointBasedConstructionMode === 'boolean') {
       setPointBasedConstructionMode(config.pointBasedConstructionMode);
     }
@@ -8931,6 +8942,11 @@ function attachHoldHandler(btn: HTMLElement, action: (heldForMs: number) => void
 
 // Used by UI initialization.
 function initRuntime() {
+  const autoSymbolsToggle = document.querySelector<HTMLInputElement>('#autoLabelSymbolsToggle');
+  if (autoSymbolsToggle) {
+    autoSymbolsToggle.checked = autoLabelSymbols;
+    autoSymbolsToggle.addEventListener('change', () => setAutoLabelSymbols(autoSymbolsToggle.checked));
+  }
   const shortcutsToggle = document.querySelector<HTMLInputElement>('#topbarStyleShortcutsToggle');
   if (shortcutsToggle) {
     try {
@@ -9070,6 +9086,8 @@ function initRuntime() {
       getMeasurementPrecisionAngle: () => measurementPrecisionAngle,
       setMeasurementPrecisionAngle: (v: number) => { measurementPrecisionAngle = v; try { localStorage.setItem('measurementPrecisionAngle', String(v)); } catch {} },
       getAutoOpenStyleMenu: () => getAutoOpenStyleMenu(),
+      getAutoLabelSymbols: () => autoLabelSymbols,
+      setAutoLabelSymbols,
       getDefaultInkWidth: () => defaultInkWidth,
       getDefaultInkPressure: () => defaultInkPressureEnabled,
       setDefaultInkPressure,
@@ -12745,6 +12763,7 @@ function selectLabel(sel: { kind: 'point' | 'line' | 'angle' | 'free'; id: strin
 
   if (selectedLabel?.id !== sel?.id || selectedLabel?.kind !== sel?.kind) {
     labelTextInput?.setSelectionRange(0, 0);
+    if (sel && autoLabelSymbols) labelGreekVisible = true;
   }
   selectedLabel = sel;
   if (sel) {

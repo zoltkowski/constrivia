@@ -22,7 +22,8 @@ function check(name, passed, data) {
       await route.fulfill({ response, body: await response.text() + `
         window.__labels = {
           load: applyPersistedDocument, save: serializeCurrentDocument,
-          select: value => { selectLabel(value); openStyleMenu(); },
+          select: value => { selectLabel(value); if (value) openStyleMenu(); },
+          importConfig: importButtonConfiguration,
           state: () => ({ runtime, historyIndex }),
           hit: findLabelAt, dimensions: label => getLabelScreenDimensions(ctx, label, labelFontSizePx),
           copy: () => {
@@ -254,7 +255,38 @@ function check(name, passed, data) {
         (await read('free', 'f')).text === 'AB{}/{}CD' && await input.evaluate(el => el.selectionStart === 3 && el.selectionEnd === 3 && document.activeElement === el));
     }
     await page.screenshot({ path: path.join(out, 'mobile-script-palette.png') });
-    check('No browser exceptions', results.errors.length === 0, results.errors);
+    await page.setViewportSize({ width: 1100, height: 850 });
+    await page.locator('#zoomMenu').click();
+    await page.locator('#settingsBtn').click();
+    const autoSymbols = page.locator('#autoLabelSymbolsToggle');
+    check('Automatic symbol palette is initially disabled', !(await autoSymbols.isChecked()));
+    await autoSymbols.check();
+    await page.locator('#settingsCloseBtn').click();
+    await page.evaluate(() => window.__labels.select(null));
+    await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+    check('The palette opens when editing a label with the setting enabled', await page.locator('#labelGreekRow').isVisible());
+    await page.locator('#labelGreekToggle').click();
+    check('The palette can still be closed manually', !(await page.locator('#labelGreekRow').isVisible()));
+    await input.focus();
+    await input.press('End');
+    await input.press('x');
+    check('Editing does not reopen a manually closed palette', !(await page.locator('#labelGreekRow').isVisible()));
+    await page.evaluate(() => window.__labels.select(null));
+    await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+    check('The palette opens again for a new editing session', await page.locator('#labelGreekRow').isVisible());
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('#zoomMenu').click(); await page.locator('#settingsBtn').click();
+    check('The setting persists after reload', await autoSymbols.isChecked());
+    await page.locator('#settingsCloseBtn').click();
+    await page.evaluate(() => window.__labels.load({ version: 3, model: { labels: [{ id: 'f', text: 'test', pos: { x: 400, y: 400 } }] } }));
+    await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+    check('The persisted setting opens the palette after reload', await page.locator('#labelGreekRow').isVisible());
+    check('Configuration import accepts the setting', await page.evaluate(() => window.__labels.importConfig(JSON.stringify({ autoLabelSymbols: false }))));
+    check('Configuration import updates local storage', await page.evaluate(() => localStorage.getItem('geometry.autoLabelSymbols') === 'false'));
+    await page.evaluate(() => window.__labels.select(null));
+    await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+    check('The palette stays closed in a new session after disabling the option', !(await page.locator('#labelGreekRow').isVisible()));
+        check('No browser exceptions', results.errors.length === 0, results.errors);
   } catch (error) {
     results.errors.push(error.stack || String(error));
     process.exitCode = 1;

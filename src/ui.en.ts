@@ -59,6 +59,7 @@ Object.assign(UI_EN, {
   appearanceImport: { text: 'Import theme' },
   appearancePaletteLabel: { text: 'Default Style menu palette' },
   topbarStyleShortcutsLabel: { text: 'Show Style shortcuts in the top toolbar' },
+  autoLabelSymbolsLabel: { text: 'Open the symbol palette when editing a label' },
   openRouterOcrLabel: { text: 'OpenRouter API key (optional)' },
   openRouterOcrModelLabel: { text: 'OCR vision model' },
   openRouterOcrPriceHelp: { text: 'USD per million input / output tokens.' },

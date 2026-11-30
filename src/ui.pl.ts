@@ -59,6 +59,7 @@ Object.assign(UI_PL, {
   appearanceImport: { text: 'Importuj motyw' },
   appearancePaletteLabel: { text: 'Domyślna paleta menu Styl' },
   topbarStyleShortcutsLabel: { text: 'Pokazuj skróty stylu na górnym pasku' },
+  autoLabelSymbolsLabel: { text: 'Otwieraj paletę symboli podczas edycji etykiety' },
   openRouterOcrLabel: { text: 'Klucz API OpenRouter (opcjonalny)' },
   openRouterOcrModelLabel: { text: 'Model wizyjny OCR' },
   openRouterOcrPriceHelp: { text: 'USD za milion tokenów wejściowych / wyjściowych.' },
