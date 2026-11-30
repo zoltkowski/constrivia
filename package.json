@@ -17,6 +17,7 @@
     "test:ui:groups": "node scripts/regression/verify-object-groups.cjs",
     "test:ui:handwriting": "node scripts/regression/verify-handwriting-groups.cjs",
     "test:ui:ocr": "node scripts/regression/verify-handwriting-ocr.cjs",
+    "test:ui:clipboard-ocr": "node scripts/regression/verify-clipboard-ocr.cjs",
     "test:ui:ocr-offline": "npm run build && node scripts/regression/verify-ocr-offline.cjs",
     "test:ui:pressure": "node scripts/regression/verify-ink-pressure.cjs",
     "test:ui:symmetry": "node scripts/regression/verify-object-symmetry.cjs",

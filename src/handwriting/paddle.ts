@@ -59,8 +59,12 @@ export const paddleEngine: OcrEngine = {
   id: 'paddle', name: 'PaddleOCR Latin (offline)',
   async recognize(line) {
     if (!line.strokes.some((stroke) => stroke.length)) return '';
+    return recognizePaddleRaster(rasterizePaddleLine(line));
+  },
+};
+
+export async function recognizePaddleRaster({ data, width, height }: { data: Float32Array; width: number; height: number }) {
     const { session, alphabet } = await loadResources();
-    const { data, width, height } = rasterizePaddleLine(line);
     const input = new ort.Tensor('float32', data, [1, 3, height, width]);
     let outputs: Record<string, ort.Tensor> | undefined;
     try {
@@ -80,5 +84,4 @@ export const paddleEngine: OcrEngine = {
       input.dispose();
       if (outputs) for (const output of Object.values(outputs)) output.dispose();
     }
-  },
-};
+}

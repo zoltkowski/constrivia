@@ -3,6 +3,7 @@ import { createObjectGroup, groupForObject, groupCollections, selectedObjectGrou
 import { HandwritingGrouper } from './core/handwritingGrouping';
 import { extractInk } from './handwriting/selection';
 import { recognizeInk } from './handwriting/compare';
+import { recognizeImage } from './handwriting/image';
 import { setupOpenRouterOcrModels } from './ui/openRouterOcrModels';
 import { PenButtonState, PenButtonToggle, usesAndroidPenButtons } from './canvas/penButtons';
 import { createObjectSymmetry, syncObjectSymmetries, validateObjectSymmetries, type SymmetryInput } from './core/objectSymmetry';
@@ -1332,6 +1333,7 @@ const INK_MIN_SAMPLE_PX = 0.6;
 let activeInkStroke: ActiveInkStroke | null = null;
 const handwritingGrouper = new HandwritingGrouper();
 let recognizingInk = false;
+let clipboardImage: Blob | null = null;
 let localOcrEnabled = true;
 let onlineOcrEnabled = true;
 
@@ -1390,6 +1392,43 @@ async function convertSelectedHandwriting() {
     updateSelectionButtons();
   }
 }
+async function convertClipboardImage() {
+  if (!clipboardImage || recognizingInk || (!localOcrEnabled && !onlineOcrEnabled)) return;
+  const apiKey = onlineOcrEnabled ? document.querySelector<HTMLInputElement>('#openRouterOcrKey')?.value.trim() : undefined;
+  if (!apiKey && !localOcrEnabled) {
+    spatialHint('Wpisz klucz API OpenRouter w ustawieniach OCR.', 'Enter an OpenRouter API key in OCR settings.');
+    return;
+  }
+  const image = clipboardImage, originalDocument = runtime;
+  const rect = canvas.getBoundingClientRect();
+  const pos = canvasToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  recognizingInk = true;
+  updateSelectionButtons();
+  spatialHint('Rozpoznawanie tekstu z obrazu…', 'Recognizing text from image…');
+  try {
+    const model = document.querySelector<HTMLSelectElement>('#openRouterOcrModel')?.value || undefined;
+    const result = await recognizeImage(image, apiKey, model, localOcrEnabled);
+    if (runtime !== originalDocument || clipboardImage !== image) return;
+    if (!result) {
+      spatialHint('Nie udało się rozpoznać tekstu z obrazu.', 'Could not recognize text in the image.');
+      return;
+    }
+    dispatchAction({ type: 'ADD', kind: 'label', payload: {
+      text: result.text, textStyles: result.vectors, pos,
+      textAlign: 'left', color: '#000000', fontSize: 0
+    } });
+    clipboardImage = null;
+    pushHistory();
+    draw();
+    spatialHint('Dodano etykietę z tekstem z obrazu.', 'Added a label with text from the image.');
+  } catch {
+    spatialHint('Nie udało się uruchomić OCR obrazu.', 'Image OCR could not start.');
+  } finally {
+    recognizingInk = false;
+    updateSelectionButtons();
+  }
+}
+
 type PinchState = {
   pointerIds: [number, number];
   initialDistance: number;
@@ -10913,7 +10952,21 @@ function initRuntime() {
     }
   });
   
-  document.getElementById('recognizeInkBtn')?.addEventListener('click', convertSelectedHandwriting);
+  document.getElementById('recognizeInkBtn')?.addEventListener('click', () => {
+    if (clipboardImage) void convertClipboardImage();
+    else void convertSelectedHandwriting();
+  });
+  document.addEventListener('paste', event => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+    if (!localOcrEnabled && !onlineOcrEnabled) return;
+    const image = Array.from(event.clipboardData?.items || []).find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
+    if (!image) return;
+    event.preventDefault();
+    clipboardImage = image;
+    updateSelectionButtons();
+    void convertClipboardImage();
+  });
   document.getElementById('groupObjectsBtn')?.addEventListener('click', () => {
     if (createObjectGroup(runtime,currentCopySelection())) { clearSelectionState(); pushHistory(); updateSelectionButtons(); draw(); }
   });
@@ -13019,9 +13072,9 @@ function updateSelectionButtons() {
   const groupButton = document.getElementById('groupObjectsBtn');
   const recognizeButton = document.querySelector<HTMLButtonElement>('#recognizeInkBtn');
   if (recognizeButton) {
-    recognizeButton.style.display = (localOcrEnabled || onlineOcrEnabled) && selectedHandwritingIds().size ? 'inline-flex' : 'none';
+    recognizeButton.style.display = (localOcrEnabled || onlineOcrEnabled) && (clipboardImage || selectedHandwritingIds().size) ? 'inline-flex' : 'none';
     recognizeButton.disabled = recognizingInk;
-    recognizeButton.title = en ? 'Convert handwriting to a label' : 'Zamień pismo na etykietę';
+    recognizeButton.title = clipboardImage ? (en ? 'Recognize text from clipboard image' : 'Rozpoznaj tekst z obrazu ze schowka') : (en ? 'Convert handwriting to a label' : 'Zamień pismo na etykietę');
     recognizeButton.setAttribute('aria-label', recognizeButton.title);
     recognizeButton.setAttribute('aria-busy', String(recognizingInk));
   }

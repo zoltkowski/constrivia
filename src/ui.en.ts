@@ -63,7 +63,7 @@ Object.assign(UI_EN, {
   openRouterOcrPriceHelp: { text: 'USD per million input / output tokens.' },
   localOcrLabel: { text: 'Local OCR' },
   onlineOcrLabel: { text: 'Online OCR' },
-  openRouterOcrHelp: { text: 'With a key entered, OCR sends an image of the selected handwriting to the chosen model via OpenRouter. If online recognition fails, local OCR takes over when enabled. The key lasts until you reload the page.' },
+  openRouterOcrHelp: { text: 'With a key entered, OCR sends an image of the selected handwriting or a pasted clipboard image to the chosen model via OpenRouter. If online recognition fails, local OCR takes over when enabled. The key lasts until you reload the page.' },
   exportImportDesc: { text: 'Save or load the full application configuration.' },
   themeDarkText: { text: 'Dark' },
   themeLightText: { text: 'Light' },

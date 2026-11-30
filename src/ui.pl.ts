@@ -63,7 +63,7 @@ Object.assign(UI_PL, {
   openRouterOcrPriceHelp: { text: 'USD za milion tokenów wejściowych / wyjściowych.' },
   localOcrLabel: { text: 'OCR lokalny' },
   onlineOcrLabel: { text: 'OCR online' },
-  openRouterOcrHelp: { text: 'Po wpisaniu klucza OCR wyśle obraz zaznaczonego pisma do wybranego modelu przez OpenRouter. Włączony OCR lokalny przejmie odczyt, jeśli odczyt online zawiedzie. Klucz działa do odświeżenia strony.' },
+  openRouterOcrHelp: { text: 'Po wpisaniu klucza OCR wyśle obraz zaznaczonego pisma lub wklejony obraz ze schowka do wybranego modelu przez OpenRouter. Włączony OCR lokalny przejmie odczyt, jeśli odczyt online zawiedzie. Klucz działa do odświeżenia strony.' },
   exportImportDesc: { text: 'Zapisz lub wczytaj pełną konfigurację aplikacji.' },
   themeDarkText: { text: 'Ciemny' },
   themeLightText: { text: 'Jasny' },
