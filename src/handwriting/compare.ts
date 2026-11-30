@@ -17,7 +17,7 @@ function compareOffline(paths: InkPoint[][]): Promise<Comparison> {
   });
 }
 
-async function readOnline(paths: InkPoint[][], key: string): Promise<Reading> {
+async function readOnline(paths: InkPoint[][], key: string, model: string): Promise<Reading> {
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   for (const stroke of paths) for (const p of stroke) {
     left = Math.min(left, p.x);
@@ -45,18 +45,18 @@ async function readOnline(paths: InkPoint[][], key: string): Promise<Reading> {
       ctx.fill();
     }
   }
-  const text = await recognizeOpenRouter(canvas.toDataURL('image/png'), key, AbortSignal.timeout(60000));
-  return { id: 'openrouter', name: OPENROUTER_MODEL, lines: text.split('\n') };
+  const text = await recognizeOpenRouter(canvas.toDataURL('image/png'), key, AbortSignal.timeout(60000), model);
+  return { id: 'openrouter', name: model, lines: text.split('\n') };
 }
 
-export async function recognizeInk(paths: InkPoint[][], key?: string) {
+export async function recognizeInk(paths: InkPoint[][], key?: string, model = OPENROUTER_MODEL, useOffline = true) {
   if (key) {
     try {
-      const [result] = postprocess([await readOnline(paths, key)]);
+      const [result] = postprocess([await readOnline(paths, key, model)]);
       if (result) return result;
     } catch (error) {
-      console.warn('Online handwriting recognition failed; trying offline', error);
+      console.warn('Online handwriting recognition failed', error);
     }
   }
-  return postprocess((await compareOffline(paths)).readings)[0];
+  if (useOffline) return postprocess((await compareOffline(paths)).readings)[0];
 }

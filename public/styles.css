@@ -217,6 +217,19 @@ button.tool.limit:disabled { opacity: 1; }
 .label-greek-shift { width: 40px; height: 36px; font-size: 18px; font-weight: 600; line-height: 1; padding: 0; border-radius: 8px; }
 .icon-btn:hover { background: var(--btn-hover); transform: translateY(-1px); }
 .icon-btn:active { transform: translateY(0); }
+#recognizeInkBtn[aria-busy="true"] .icon { display: none; }
+#recognizeInkBtn[aria-busy="true"]::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #recognizeInkBtn[aria-busy="true"]::after { animation: recognize-ink-spin 800ms linear infinite; }
+}
+@keyframes recognize-ink-spin { to { transform: rotate(1turn); } }
 .icon-btn-ghost { background: transparent; border: none; box-shadow: none; }
 .icon-btn-ghost:hover { background: transparent; transform: none; }
 .icon { width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }

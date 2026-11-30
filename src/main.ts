@@ -3,6 +3,7 @@ import { createObjectGroup, groupForObject, groupCollections, selectedObjectGrou
 import { HandwritingGrouper } from './core/handwritingGrouping';
 import { extractInk } from './handwriting/selection';
 import { recognizeInk } from './handwriting/compare';
+import { setupOpenRouterOcrModels } from './ui/openRouterOcrModels';
 import { PenButtonState, PenButtonToggle, usesAndroidPenButtons } from './canvas/penButtons';
 import { createObjectSymmetry, syncObjectSymmetries, validateObjectSymmetries, type SymmetryInput } from './core/objectSymmetry';
 import { triangleIncircle } from './core/triangleIncircle';
@@ -1331,6 +1332,8 @@ const INK_MIN_SAMPLE_PX = 0.6;
 let activeInkStroke: ActiveInkStroke | null = null;
 const handwritingGrouper = new HandwritingGrouper();
 let recognizingInk = false;
+let localOcrEnabled = true;
+let onlineOcrEnabled = true;
 
 function selectedHandwritingIds() {
   if (selectedPointId || selectedLineId || selectedCircleId || selectedAngleId || selectedPolygonId ||
@@ -1344,7 +1347,12 @@ function selectedHandwritingIds() {
 }
 
 async function convertSelectedHandwriting() {
-  if (recognizingInk) return;
+  if (recognizingInk || (!localOcrEnabled && !onlineOcrEnabled)) return;
+  const apiKey = onlineOcrEnabled ? document.querySelector<HTMLInputElement>('#openRouterOcrKey')?.value.trim() : undefined;
+  if (!apiKey && !localOcrEnabled) {
+    spatialHint('Wpisz klucz API OpenRouter w ustawieniach OCR.', 'Enter an OpenRouter API key in OCR settings.');
+    return;
+  }
   const ids = selectedHandwritingIds();
   const source = extractInk(runtime.inkStrokes, ids);
   if (!source) return;
@@ -1353,8 +1361,8 @@ async function convertSelectedHandwriting() {
   updateSelectionButtons();
   spatialHint('Rozpoznawanie pisma…', 'Recognizing handwriting…');
   try {
-    const apiKey = document.querySelector<HTMLInputElement>('#openRouterOcrKey')?.value.trim();
-    const result = await recognizeInk(source.paths, apiKey);
+    const model = document.querySelector<HTMLSelectElement>('#openRouterOcrModel')?.value || undefined;
+    const result = await recognizeInk(source.paths, apiKey, model, localOcrEnabled);
     const current = extractInk(runtime.inkStrokes, ids);
     if (runtime !== originalDocument || !current || JSON.stringify(current.paths) !== JSON.stringify(source.paths)) {
       spatialHint('Pismo zmieniło się podczas odczytu. Zaznacz je ponownie.', 'Handwriting changed during recognition. Select it again.');
@@ -10326,10 +10334,38 @@ function initRuntime() {
       fullscreenToggle.disabled = false;
     }
   });
+  const ocrModelSelect = document.querySelector<HTMLSelectElement>('#openRouterOcrModel');
+  const ocrModelStatus = document.getElementById('openRouterOcrModelStatus');
+  const loadOcrModels = ocrModelSelect && ocrModelStatus
+    ? setupOpenRouterOcrModels(ocrModelSelect, ocrModelStatus, () => getLanguage() === 'en')
+    : undefined;
+  const localOcrToggle = document.querySelector<HTMLInputElement>('#localOcrToggle');
+  const onlineOcrToggle = document.querySelector<HTMLInputElement>('#onlineOcrToggle');
+  const onlineOcrOptions = document.getElementById('onlineOcrOptions');
+  try {
+    localOcrEnabled = localStorage.getItem('geometry.localOcrEnabled') !== 'false';
+    onlineOcrEnabled = localStorage.getItem('geometry.onlineOcrEnabled') !== 'false';
+  } catch {}
+  if (localOcrToggle) localOcrToggle.checked = localOcrEnabled;
+  if (onlineOcrToggle) onlineOcrToggle.checked = onlineOcrEnabled;
+  if (onlineOcrOptions) onlineOcrOptions.hidden = !onlineOcrEnabled;
+  localOcrToggle?.addEventListener('change', () => {
+    localOcrEnabled = localOcrToggle.checked;
+    try { localStorage.setItem('geometry.localOcrEnabled', String(localOcrEnabled)); } catch {}
+    updateSelectionButtons();
+  });
+  onlineOcrToggle?.addEventListener('change', () => {
+    onlineOcrEnabled = onlineOcrToggle.checked;
+    try { localStorage.setItem('geometry.onlineOcrEnabled', String(onlineOcrEnabled)); } catch {}
+    if (onlineOcrOptions) onlineOcrOptions.hidden = !onlineOcrEnabled;
+    if (onlineOcrEnabled) void loadOcrModels?.();
+    updateSelectionButtons();
+  });
   settingsBtn?.addEventListener('click', () => {
     if (settingsModal) {
       settingsModal.style.display = 'flex';
       settingsDialog?.open(settingsBtn, zoomMenuBtn);
+      if (onlineOcrEnabled) void loadOcrModels?.();
       initializeButtonConfig();
 
       // Update precision inputs
@@ -12983,12 +13019,11 @@ function updateSelectionButtons() {
   const groupButton = document.getElementById('groupObjectsBtn');
   const recognizeButton = document.querySelector<HTMLButtonElement>('#recognizeInkBtn');
   if (recognizeButton) {
-    recognizeButton.style.display = selectedHandwritingIds().size ? 'inline-flex' : 'none';
+    recognizeButton.style.display = (localOcrEnabled || onlineOcrEnabled) && selectedHandwritingIds().size ? 'inline-flex' : 'none';
     recognizeButton.disabled = recognizingInk;
     recognizeButton.title = en ? 'Convert handwriting to a label' : 'Zamień pismo na etykietę';
     recognizeButton.setAttribute('aria-label', recognizeButton.title);
     recognizeButton.setAttribute('aria-busy', String(recognizingInk));
-    recognizeButton.textContent = recognizingInk ? '…' : 'OCR';
   }
   if (groupButton) {
     (groupButton as HTMLButtonElement).disabled=readOnlySymmetry;

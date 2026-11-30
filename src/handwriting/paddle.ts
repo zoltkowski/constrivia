@@ -28,8 +28,10 @@ export function rasterizePaddleLine(line: PreparedLine) {
   const height = 48;
   const scale = 40 / Math.max(40, line.height);
   const top = (height - line.height * scale) / 2;
-  const width = Math.max(64, Math.ceil(line.width * scale + 16));
-  if (width > 4096) throw new Error('Wiersz jest zbyt długi. Rozpoznaj go w krótszych fragmentach.');
+  const maxInkWidth = 4096 - 16;
+  if (line.width * scale > maxInkWidth) throw new Error('Wiersz jest zbyt długi. Rozpoznaj go w krótszych fragmentach.');
+  const scaleX = Math.min(scale * 1.35, line.width > 0 ? maxInkWidth / line.width : Infinity);
+  const width = Math.min(4096, Math.max(64, Math.ceil(line.width * scaleX + 16)));
   const plane = new Float32Array(width * height).fill(1);
   const radius = Math.max(0.8, scale * 0.95);
   const dot = (x: number, y: number) => {
@@ -44,8 +46,8 @@ export function rasterizePaddleLine(line: PreparedLine) {
   for (const stroke of line.strokes) {
     for (let i = 0; i < stroke.length; i++) {
       const a = stroke[Math.max(0, i - 1)], b = stroke[i];
-      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * scale * 2));
-      for (let step = 0; step <= steps; step++) dot(8 + (a.x + (b.x - a.x) * step / steps) * scale, top + (a.y + (b.y - a.y) * step / steps) * scale);
+      const steps = Math.max(1, Math.ceil(Math.hypot((b.x - a.x) * scaleX, (b.y - a.y) * scale) * 2));
+      for (let step = 0; step <= steps; step++) dot(8 + (a.x + (b.x - a.x) * step / steps) * scaleX, top + (a.y + (b.y - a.y) * step / steps) * scale);
     }
   }
   const data = new Float32Array(plane.length * 3);

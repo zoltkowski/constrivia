@@ -163,6 +163,7 @@ export const UI_ICON_DEFS = {
     markup: '<path d="M12 21V9" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/> <path d="m7 13 5-5 5 5" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/> <path d="M5 5h14" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
   },
   'copy-image': { viewBox: '0 0 24 24', markup: '<rect x="8" y="8" width="11" height="11" rx="2" /> <rect x="5" y="5" width="11" height="11" rx="2" fill="none" stroke="currentColor" />' },
+  'recognize-ink': { viewBox: '0 0 24 24', markup: '<path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M8 17l4-10 4 10m-6.8-3h5.6"/>' },
   'copy-style': {
     viewBox: '0 0 320.632 320.632',
     markup: `<g fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" transform="matrix(1.0773929,0,0,1.0560657,2.6335276,-5.8480088)">
