@@ -540,6 +540,14 @@
               <input type="checkbox" id="topbarStyleShortcutsToggle">
               <span data-i18n="topbarStyleShortcutsLabel">Pokazuj skróty stylu na górnym pasku</span>
             </label>
+            <label for="showHintsToggle" style="display:flex; align-items:center; gap:10px; margin-top:12px;">
+              <input type="checkbox" id="showHintsToggle" checked>
+              <span id="showHintsLabel">Pokaż podpowiedzi</span>
+            </label>
+            <label for="autoStyleMenuToggle" style="display:flex; align-items:center; gap:10px; margin-top:12px;">
+              <input type="checkbox" id="autoStyleMenuToggle">
+              <span id="autoStyleMenuLabel">Automatycznie otwieraj styl</span>
+            </label>
             <label style="display:block; margin-top:12px;">
               <input type="checkbox" id="autoLabelSymbolsToggle">
               <span data-i18n="autoLabelSymbolsLabel">Otwieraj paletę symboli podczas edycji etykiety</span>
@@ -587,20 +595,6 @@
                 </div>
               </div>
             </div>
-          <div class="config-section" style="margin-top: 16px;">
-            <div style="padding: 12px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-              <label for="showHintsToggle" style="display:flex; align-items:center; gap:10px; font-size:14px; color:var(--fg);">
-                <input type="checkbox" id="showHintsToggle" checked>
-                <span id="showHintsLabel">Pokaż podpowiedzi</span>
-              </label>
-              <label for="autoStyleMenuToggle" style="display:flex; align-items:center; gap:10px; font-size:14px; color:var(--fg);">
-                <input type="checkbox" id="autoStyleMenuToggle">
-                <span id="autoStyleMenuLabel">Automatycznie otwieraj styl</span>
-              </label>
-              <!-- old inline language selector removed; use prominent header selector -->
-              <div style="color:var(--fg-secondary); font-size:13px;"></div>
-            </div>
-          </div>
           <div class="config-section" style="margin-top: 16px;">
             <div style="padding: 12px;">
               <label for="pointBasedConstructionModeToggle" style="display:flex; align-items:flex-start; gap:10px; font-size:14px; color:var(--fg);">
