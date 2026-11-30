@@ -61,3 +61,17 @@ export function editLabelTextStyles(before: string, after: string, ranges: Label
     ? labelTextStyleAt(ranges, index)
     : index < newEnd ? inherited : labelTextStyleAt(ranges, index + oldEnd - newEnd)));
 }
+
+// Wrap a selection while retaining each character's existing formatting.
+export function wrapLabelTextStyles(before: string, after: string, ranges: LabelTextStyleRange[] | undefined,
+  selection: { start: number; end: number }, offset: number): LabelTextStyleRange[] {
+  const { start, end } = selection;
+  const insertedEnd = end + after.length - before.length;
+  return compactStyles(Array.from({ length: after.length }, (_, index) => {
+    if (index < start) return labelTextStyleAt(ranges, index);
+    if (index >= insertedEnd) return labelTextStyleAt(ranges, index + end - insertedEnd);
+    if (index >= start + offset && index < start + offset + end - start)
+      return labelTextStyleAt(ranges, index - offset);
+    return labelTextStyleAt(ranges, start);
+  }));
+}

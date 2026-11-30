@@ -13,6 +13,7 @@ export const UI_EN: Record<string, { text?: string; title?: string; placeholder?
   cloudPageScopeCurrent: {text:'Current page'},
   labelSubscriptBtn: { title: 'Subscript', aria: 'Subscript' },
   labelSuperscriptBtn: { title: 'Superscript', aria: 'Superscript' },
+  labelFractionBtn: { title: 'Fraction', aria: 'Fraction' },
   solidShadowLabel: { text: 'Shadow intensity' },
   customColorIntensityLabel: { text: 'Intensity' },
   settingsTitle: { text: 'Settings' },

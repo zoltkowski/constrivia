@@ -1,5 +1,5 @@
 import type { Label, LabelTextStyle } from '../core/runtimeTypes';
-import { applyLabelTextStyle, editLabelTextStyles, labelTextStyleAt } from './labelTextStyles';
+import { applyLabelTextStyle, editLabelTextStyles, labelTextStyleAt, wrapLabelTextStyles } from './labelTextStyles';
 
 export function initLabelTextFormatting(deps: {
   input: HTMLTextAreaElement;
@@ -16,7 +16,7 @@ export function initLabelTextFormatting(deps: {
   const clear = document.getElementById('labelInlineClear') as HTMLButtonElement;
   const toggles = [[bold, 'bold'], [italic, 'italic'], [vector, 'vector']] as const;
 
-  let beforeEdit: { start: number; end: number } | undefined;
+  let beforeEdit: { start: number; end: number; wrappedOffset?: number } | undefined;
   const selection = () => ({ start: input.selectionStart, end: input.selectionEnd });
   const scope = (label: Label) => {
     const { start, end } = selection();
@@ -74,6 +74,7 @@ export function initLabelTextFormatting(deps: {
   clear.addEventListener('click', () => apply(null));
   input.addEventListener('beforeinput', event => {
     beforeEdit = selection();
+    beforeEdit.wrappedOffset = (event as InputEvent & { wrappedSelectionOffset?: number }).wrappedSelectionOffset;
     if (beforeEdit.start !== beforeEdit.end) return;
     if (event.inputType === 'deleteContentBackward' && beforeEdit.start > 0) {
       beforeEdit.start -= /[\uDC00-\uDFFF]/.test(input.value[beforeEdit.start - 1]) ? 2 : 1;
@@ -84,7 +85,9 @@ export function initLabelTextFormatting(deps: {
   input.addEventListener('input', () => {
     const label = deps.getLabel();
     if (label && input.value !== label.text) {
-      const textStyles = editLabelTextStyles(label.text, input.value, label.textStyles, beforeEdit);
+      const textStyles = beforeEdit?.wrappedOffset !== undefined
+        ? wrapLabelTextStyles(label.text, input.value, label.textStyles, beforeEdit, beforeEdit.wrappedOffset)
+        : editLabelTextStyles(label.text, input.value, label.textStyles, beforeEdit);
       deps.setLabel({ ...label, text: input.value, textStyles: textStyles.length ? textStyles : undefined });
       deps.onChange();
     }

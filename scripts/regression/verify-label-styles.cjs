@@ -223,9 +223,35 @@ function check(name, passed, data) {
         check(name + ': redo restores the index', (await read('free', 'f')).text === 'A' + symbol.slice(0, 2) + '7}B');
         await selectText(1, 5);
         await insert();
-        check(name + ': replaces selected text and resets the inner caret', (await read('free', 'f')).text === 'A' + symbol + 'B' &&
-          await input.evaluate(el => el.selectionStart === 3 && el.selectionEnd === 3));
+        check(name + ': wraps selected text and places the caret after the index', (await read('free', 'f')).text === 'A' + symbol.slice(0, 2) + symbol.slice(0, 2) + '7}}B' &&
+          await input.evaluate(el => el.selectionStart === 8 && el.selectionEnd === 8));
       }
+      for (const [id, prefix, suffix] of [
+        ['labelSubscriptBtn', '_{', '}'], ['labelSuperscriptBtn', '^{', '}'], ['labelFractionBtn', '{', '}/{}']
+      ]) {
+        await page.evaluate(() => window.__labels.load({ version: 3, model: { labels: [
+          { id: 'f', text: 'ABCD', pos: { x: 400, y: 400 }, textStyles: [{ start: 1, end: 2, bold: true }, { start: 2, end: 3, italic: true }] }
+        ] } }));
+        await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+        if (!await page.locator('#labelGreekRow').isVisible()) await page.locator('#labelGreekToggle').click();
+        await selectText(1, 3);
+        if (mobile) await page.locator('#' + id).tap(); else await page.locator('#' + id).click();
+        const wrapped = await read('free', 'f');
+        check(id + ': preserves the selection and surrounding text (' + (mobile ? 'touch' : 'mouse') + ')', wrapped.text === 'A' + prefix + 'BC' + suffix + 'D', wrapped);
+        const offset = 1 + prefix.length;
+        check(id + ': preserves distinct styles inside the wrapped selection',
+          wrapped.textStyles.some(range => range.start <= offset && range.end > offset && range.bold) &&
+          wrapped.textStyles.some(range => range.start <= offset + 1 && range.end > offset + 1 && range.italic), wrapped.textStyles);
+        const expectedCaret = id === 'labelFractionBtn' ? 7 : 6;
+        check(id + ': positions the caret after the index or inside the denominator', await input.evaluate((el, caret) => el.selectionStart === caret && el.selectionEnd === caret && document.activeElement === el, expectedCaret));
+        await page.locator('#undo').click();
+        check(id + ': undo restores the original text and formatting', (await read('free', 'f')).text === 'ABCD' &&
+          JSON.stringify((await read('free', 'f')).textStyles) === JSON.stringify([{ start: 1, end: 2, bold: true }, { start: 2, end: 3, italic: true }]));
+      }
+      await selectText(2, 2);
+      if (mobile) await page.locator('#labelFractionBtn').tap(); else await page.locator('#labelFractionBtn').click();
+      check('Fraction inserts an empty template and puts the caret in its numerator (' + (mobile ? 'touch' : 'mouse') + ')',
+        (await read('free', 'f')).text === 'AB{}/{}CD' && await input.evaluate(el => el.selectionStart === 3 && el.selectionEnd === 3 && document.activeElement === el));
     }
     await page.screenshot({ path: path.join(out, 'mobile-script-palette.png') });
     check('No browser exceptions', results.errors.length === 0, results.errors);

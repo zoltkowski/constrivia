@@ -13751,13 +13751,27 @@ function insertLabelSymbol(symbol: string, caretOffset: number = symbol.length) 
   const input = labelTextInput;
   const start = input.selectionStart ?? input.value.length;
   const end = input.selectionEnd ?? input.value.length;
+  const selected = input.value.slice(start, end);
+  let insertion = symbol;
+  let wrappedOffset: number | undefined;
+  if (selected && (symbol === '_{}' || symbol === '^{}')) {
+    insertion = symbol.slice(0, 2) + selected + '}';
+    wrappedOffset = 2;
+    caretOffset = insertion.length;
+  } else if (selected && symbol === '{}/{}') {
+    insertion = '{' + selected + '}/{}';
+    wrappedOffset = 1;
+    caretOffset = selected.length + 4;
+  }
   input.focus();
   input.setSelectionRange(start, end);
-  input.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: symbol }));
-  input.setRangeText(symbol, start, end);
+  const beforeInput = new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: insertion });
+  if (wrappedOffset !== undefined) Object.assign(beforeInput, { wrappedSelectionOffset: wrappedOffset });
+  input.dispatchEvent(beforeInput);
+  input.setRangeText(insertion, start, end);
   const caret = start + caretOffset;
   input.setSelectionRange(caret, caret);
-  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: symbol }));
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: insertion }));
 }
 
 // Used by label UI flow.
