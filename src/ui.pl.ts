@@ -14,6 +14,7 @@ export const UI_PL: Record<string, { text?: string; title?: string; placeholder?
   labelSubscriptBtn: { title: 'Indeks dolny', aria: 'Indeks dolny' },
   labelSuperscriptBtn: { title: 'Indeks górny', aria: 'Indeks górny' },
   labelFractionBtn: { title: 'Ułamek', aria: 'Ułamek' },
+  labelSupplementBtn: { title: 'Wstaw 180°−', aria: 'Wstaw 180°−' },
   solidShadowLabel: { text: 'Intensywność cienia' },
   customColorIntensityLabel: { text: 'Intensywność' },
   settingsTitle: { text: 'Konfiguracja' },

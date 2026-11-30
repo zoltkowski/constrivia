@@ -253,6 +253,16 @@ function check(name, passed, data) {
       if (mobile) await page.locator('#labelFractionBtn').tap(); else await page.locator('#labelFractionBtn').click();
       check('Fraction inserts an empty template and puts the caret in its numerator (' + (mobile ? 'touch' : 'mouse') + ')',
         (await read('free', 'f')).text === 'AB{}/{}CD' && await input.evaluate(el => el.selectionStart === 3 && el.selectionEnd === 3 && document.activeElement === el));
+      await page.evaluate(() => window.__labels.load({ version: 3, model: { labels: [{ id: 'f', text: 'α', pos: { x: 400, y: 400 } }] } }));
+      await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+      if (!await page.locator('#labelGreekRow').isVisible()) await page.locator('#labelGreekToggle').click();
+      await selectText(0, 0);
+      const supplement = page.locator('#labelSupplementBtn');
+      if (mobile) await supplement.tap(); else await supplement.click();
+      check('Supplement button inserts 180°− before a label and leaves the caret after it (' + (mobile ? 'touch' : 'mouse') + ')',
+        (await read('free', 'f')).text === '180°−α' && await input.evaluate(el => el.selectionStart === 5 && el.selectionEnd === 5 && document.activeElement === el));
+      await page.locator('#undo').click();
+      check('Undo removes the supplement template', (await read('free', 'f')).text === 'α');
     }
     await page.screenshot({ path: path.join(out, 'mobile-script-palette.png') });
     await page.setViewportSize({ width: 1100, height: 850 });

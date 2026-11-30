@@ -14,6 +14,7 @@ export const UI_EN: Record<string, { text?: string; title?: string; placeholder?
   labelSubscriptBtn: { title: 'Subscript', aria: 'Subscript' },
   labelSuperscriptBtn: { title: 'Superscript', aria: 'Superscript' },
   labelFractionBtn: { title: 'Fraction', aria: 'Fraction' },
+  labelSupplementBtn: { title: 'Insert 180°−', aria: 'Insert 180°−' },
   solidShadowLabel: { text: 'Shadow intensity' },
   customColorIntensityLabel: { text: 'Intensity' },
   settingsTitle: { text: 'Settings' },
