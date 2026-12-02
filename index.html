@@ -860,12 +860,15 @@
                     <button class="size-btn" data-action="increase" data-target="arcRadius">+</button>
                   </div>
                 </div>
-                <div class="config-row">
-                  <div data-i18n="themeLabelFontSize" style="font-size:14px; color:var(--fg);">Rozmiar czcionki etykiet:</div>
-                  <div class="size-control">
-                    <button class="size-btn" data-action="decrease" data-target="fontSize">−</button>
-                    <span class="size-value" id="themeFontSizeValue">16 px</span>
-                    <button class="size-btn" data-action="increase" data-target="fontSize">+</button>
+                <div class="config-row" style="flex-wrap:wrap; gap:8px;">
+                  <label for="themeFontSizeRange" data-i18n="themeLabelFontSize" style="font-size:14px; color:var(--fg);">Rozmiar czcionki etykiet:</label>
+                  <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:190px; max-width:280px; justify-content:flex-end;">
+                    <input type="range" id="themeFontSizeRange" min="8" max="48" step="1" value="14" style="min-width:90px; flex:1;" aria-describedby="themeFontSizeValue">
+                    <div class="size-control">
+                      <button type="button" class="size-btn" data-action="decrease" data-target="fontSize">−</button>
+                      <span class="size-value" id="themeFontSizeValue">14 px</span>
+                      <button type="button" class="size-btn" data-action="increase" data-target="fontSize">+</button>
+                    </div>
                   </div>
                 </div>
 

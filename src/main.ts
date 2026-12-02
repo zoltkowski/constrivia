@@ -52,6 +52,7 @@ import type {
   StrokeStyle,
   AngleStyle,
   Label,
+  LabelTextStyleRange,
   LabelRuntime,
   CopiedStyle,
   FreeLabel,
@@ -132,7 +133,7 @@ import { initCanvasEvents } from './canvas/events';
 import { makeCanvasHandlers, handlePointerRelease as handlersHandlePointerRelease, handleCanvasPointerMove, handlePointerMoveEarly, handlePointerMoveTransforms, handlePointerMoveCircle, handlePointerMoveLine, handlePointerDownEarly } from './canvas/handlers';
 import { createLabelHelpers } from './ui/labelHelpers';
 import { initLabelTextFormatting } from './ui/labelTextFormatting';
-import { getDefaultLabelFontFamily, setDefaultLabelFontFamily, isLabelFontFamily } from './core/labelFonts';
+import { getDefaultLabelFontFamily, setDefaultLabelFontFamily, isLabelFontFamily, labelFontStack } from './core/labelFonts';
 import { createStyleHelpers } from './ui/styler';
 import { createStyleSelectionHandlers } from './ui/styleSelection';
 import { createStylePaletteHandlers } from './ui/stylePalette';
@@ -165,7 +166,7 @@ const DEFAULT_LABEL_ALIGNMENT: LabelAlignment = 'left';
 
 // Used by label UI flow.
 function getLabelFontDefault(): number {
-  return LABEL_FONT_DEFAULT;
+  return normalizeLabelFontSize(THEME.fontSize);
 }
 
 const ID_PREFIX: Record<GeometryKind, string> = {
@@ -374,7 +375,7 @@ const THEME_PRESETS: Record<ThemeName, ThemeConfig> = {
     angleDefaultRadius: 28,
     midpointColor: '#9ca3af',
     bg: '#111827',
-    fontSize: 12,
+    fontSize: LABEL_FONT_DEFAULT,
     highlightWidth: 1.5
     ,panel: '#111827ef',
     panelBorder: '#1f2937'
@@ -399,7 +400,7 @@ const THEME_PRESETS: Record<ThemeName, ThemeConfig> = {
     angleDefaultRadius: 28,
     midpointColor: '#737373',
     bg: '#ffffff',
-    fontSize: 12,
+    fontSize: LABEL_FONT_DEFAULT,
     highlightWidth: 1.5
     // Use a white panel background for the light theme
     ,panel: '#ffffff',
@@ -507,11 +508,37 @@ if (typeof window !== 'undefined') {
   loadThemeOverrides();
 }
 
+let fontSizeDragSnapshot: { base: number; inlineSizes: Map<LabelTextStyleRange, number> } | null = null;
+
+function forEachRuntimeLabel(visit: (label: Label) => void) {
+  Object.values(runtime.points ?? {}).forEach((p) => { if (p?.label) visit(p.label); });
+  Object.values(runtime.lines ?? {}).forEach((l) => { if (l?.label) visit(l.label); });
+  Object.values(runtime.angles ?? {}).forEach((a) => { if (a?.label) visit(a.label); });
+  Object.values(runtime.labels ?? {}).forEach((lab) => { if (lab) visit(lab); });
+}
+
+function shiftRuntimeInlineLabelFontSizes(delta: number) {
+  if (!delta) return;
+  forEachRuntimeLabel((label) => {
+    for (const range of label.textStyles ?? []) {
+      if (Number.isFinite(range.fontSize)) {
+        range.fontSize = clampLabelFontSize(range.fontSize! + delta);
+      }
+    }
+  });
+}
+
 // Used by theme handling.
 function applyThemeWithOverrides(theme: ThemeName) {
+  const prevDefaultFont = getLabelFontDefault();
   const base = THEME_PRESETS[theme];
   const overrides = themeOverrides[theme];
   Object.assign(THEME, base, overrides, normalizeSpatialAppearance({...base,...overrides}));
+  const nextDefaultFont = getLabelFontDefault();
+  if (nextDefaultFont !== prevDefaultFont) {
+    if (!fontSizeDragSnapshot) shiftRuntimeInlineLabelFontSizes(nextDefaultFont - prevDefaultFont);
+    updateLabelFontControls();
+  }
   refreshGridSettings?.();
   // Apply panel colors to CSS variables so dialogs use the same panel color
   if (typeof document !== 'undefined') {
@@ -8111,6 +8138,7 @@ function initAppearanceTab() {
   const themePointSizeValue = document.getElementById('themePointSizeValue');
   const themeArcRadiusValue = document.getElementById('themeArcRadiusValue');
   const themeFontSizeValue = document.getElementById('themeFontSizeValue');
+  const themeFontSizeRange = document.getElementById('themeFontSizeRange') as HTMLInputElement | null;
   const themeHighlightWidthValue = document.getElementById('themeHighlightWidthValue');
   const themeSelectionPointRadiusValue = document.getElementById('themeSelectionPointRadiusValue');
   const resetBtn = document.getElementById('resetThemeDefaults');
@@ -8293,7 +8321,9 @@ function initAppearanceTab() {
     if (themeLineWidthValue) themeLineWidthValue.textContent = `${current.lineWidth || base.lineWidth} px`;
     if (themePointSizeValue) themePointSizeValue.textContent = `${current.pointSize || base.pointSize} px`;
     if (themeArcRadiusValue) themeArcRadiusValue.textContent = `${current.angleDefaultRadius || base.angleDefaultRadius} px`;
-    if (themeFontSizeValue) themeFontSizeValue.textContent = `${current.fontSize || base.fontSize} px`;
+    const fontSize = normalizeLabelFontSize(current.fontSize ?? base.fontSize);
+    if (themeFontSizeValue) themeFontSizeValue.textContent = `${fontSize} px`;
+    if (themeFontSizeRange) themeFontSizeRange.value = String(fontSize);
     if (themeHighlightWidthValue) themeHighlightWidthValue.textContent = `${current.highlightWidth || base.highlightWidth} px`;
     if (themeSelectionPointRadiusValue) themeSelectionPointRadiusValue.textContent = `${current.selectionPointRadius || base.selectionPointRadius} px`;
     
@@ -8306,7 +8336,10 @@ function initAppearanceTab() {
   }
   
   // Make loadThemeValues accessible globally for configuration import
-  (window as any).refreshAppearanceTab = loadThemeValues;
+  (window as any).refreshAppearanceTab = (syncTheme = false) => {
+    if (syncTheme) activeTheme = currentTheme;
+    loadThemeValues();
+  };
   
   // Przełączanie motywu
   themeBtns.forEach(btn => {
@@ -8469,11 +8502,11 @@ function initAppearanceTab() {
       saveThemeValue('angleDefaultRadius', newValue);
       if (themeArcRadiusValue) themeArcRadiusValue.textContent = `${newValue} px`;
     } else if (target === 'fontSize') {
-      const step = 1;
-      const val = (current.fontSize || base.fontSize) + delta * step;
-      const newValue = Math.max(4, Math.min(100, val));
+      const baseVal = normalizeLabelFontSize(current.fontSize ?? base.fontSize);
+      const newValue = normalizeLabelFontSize(baseVal + delta * LABEL_FONT_STEP);
       saveThemeValue('fontSize', newValue);
       if (themeFontSizeValue) themeFontSizeValue.textContent = `${newValue} px`;
+      if (themeFontSizeRange) themeFontSizeRange.value = String(newValue);
     } else if (target === 'highlightWidth') {
       const step = 0.1;
       const val = (current.highlightWidth || base.highlightWidth) + delta * step;
@@ -8488,6 +8521,41 @@ function initAppearanceTab() {
       if (themeSelectionPointRadiusValue) themeSelectionPointRadiusValue.textContent = `${newValue} px`;
     }
   }
+
+  const beginFontSizeDrag = () => {
+    if (activeTheme !== currentTheme) {
+      fontSizeDragSnapshot = null;
+      return;
+    }
+    const inlineSizes = new Map<LabelTextStyleRange, number>();
+    forEachRuntimeLabel((label) => {
+      for (const range of label.textStyles ?? []) {
+        if (Number.isFinite(range.fontSize)) inlineSizes.set(range, range.fontSize!);
+      }
+    });
+    fontSizeDragSnapshot = { base: getLabelFontDefault(), inlineSizes };
+  };
+  const endFontSizeDrag = () => {
+    fontSizeDragSnapshot = null;
+  };
+  themeFontSizeRange?.addEventListener('pointerdown', beginFontSizeDrag);
+  themeFontSizeRange?.addEventListener('mousedown', beginFontSizeDrag);
+  themeFontSizeRange?.addEventListener('touchstart', beginFontSizeDrag, { passive: true });
+  themeFontSizeRange?.addEventListener('input', () => {
+    if (!fontSizeDragSnapshot && activeTheme === currentTheme) beginFontSizeDrag();
+    const newValue = normalizeLabelFontSize(Number(themeFontSizeRange.value));
+    if (fontSizeDragSnapshot && activeTheme === currentTheme) {
+      const delta = newValue - fontSizeDragSnapshot.base;
+      for (const [range, orig] of fontSizeDragSnapshot.inlineSizes) {
+        range.fontSize = clampLabelFontSize(orig + delta);
+      }
+    }
+    if (themeFontSizeValue) themeFontSizeValue.textContent = `${newValue} px`;
+    saveThemeValue('fontSize', newValue);
+  });
+  themeFontSizeRange?.addEventListener('change', endFontSizeDrag);
+  themeFontSizeRange?.addEventListener('pointerup', endFontSizeDrag);
+  themeFontSizeRange?.addEventListener('blur', endFontSizeDrag);
 
   sizeBtns.forEach(btn => {
     let intervalId: any = null;
@@ -8797,13 +8865,15 @@ function initAppearanceTab() {
     [circlePoint1, circlePoint2].forEach(drawPointMarker);
     
     // Etykiety
+    const previewFontSize = normalizeLabelFontSize(theme.fontSize ?? LABEL_FONT_DEFAULT);
+    const labelOffset = Math.max(20, previewFontSize * 0.65 + (theme.pointSize ?? 2) + 6);
     ctx.fillStyle = theme.defaultStroke;
-    ctx.font = `${theme.fontSize || 12}px Arial`;
+    ctx.font = `${previewFontSize}px ${labelFontStack()}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('A', points[0].x, points[0].y + 20);
-    ctx.fillText('B', points[1].x, points[1].y + 20);
-    ctx.fillText('C', points[2].x, points[2].y - 20);
+    ctx.fillText('A', points[0].x, points[0].y + labelOffset);
+    ctx.fillText('B', points[1].x, points[1].y + labelOffset);
+    ctx.fillText('C', points[2].x, points[2].y - labelOffset);
   }
   appearancePreviewCallback = () => drawPreview();
 
@@ -9186,7 +9256,6 @@ function initRuntime() {
     configPane.loadButtonOrder();
     configPane.loadButtonConfiguration();
     configPane.initializeButtonConfig();
-    configPane.initAppearanceTab();
     configPane.updatePointStyleConfigButtons();
     // expose for debugging if needed
     (window as any).configPane = configPane;
@@ -10559,6 +10628,7 @@ function initRuntime() {
       if (precisionLengthInput) precisionLengthInput.value = measurementPrecisionLength.toString();
       if (precisionAngleInput) precisionAngleInput.value = measurementPrecisionAngle.toString();
       updatePointStyleConfigButtons();
+      (window as any).refreshAppearanceTab?.(true);
     }
   });
 
@@ -10735,9 +10805,17 @@ function initRuntime() {
       setDefaultLabelFontFamily(defaultLabelFontInput.value);
       labelTextFormatting?.refresh();
       draw();
+      appearancePreviewCallback?.();
+      void document.fonts?.load(`${getLabelFontDefault()}px ${labelFontStack()}`).then(() => {
+        draw();
+        appearancePreviewCallback?.();
+      }).catch(() => {});
     });
   }
-  document.fonts?.addEventListener('loadingdone', () => draw());
+  document.fonts?.addEventListener('loadingdone', () => {
+    draw();
+    appearancePreviewCallback?.();
+  });
 
   // Precision settings
   const defaultInkWidthInput = document.getElementById('defaultInkWidth') as HTMLInputElement | null;

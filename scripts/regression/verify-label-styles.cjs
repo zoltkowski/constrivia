@@ -26,6 +26,7 @@ function check(name, passed, data) {
           importConfig: importButtonConfiguration,
           state: () => ({ runtime, historyIndex }),
           hit: findLabelAt, dimensions: label => getLabelScreenDimensions(ctx, label, labelFontSizePx),
+          fontSizePx: labelFontSizePx, defaultFontSize: getLabelFontDefault,
           copy: () => {
             const buffer = createConstructionClipboard(runtime, {labels: ['f']});
             return pasteConstructionClipboard(runtime, buffer, 30);
@@ -348,6 +349,106 @@ function check(name, passed, data) {
     await page.locator('#zoomMenu').click();
     await page.locator('#settingsBtn').click();
     check('The global font persists across reload', await defaultFont.inputValue() === 'caveat');
+
+    // Appearance preview uses the global label font and smooth default size slider shifts all labels.
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator('#tabBtnAppearance').click();
+    const preview = page.locator('#previewCanvas');
+    const previewCaveat = await preview.evaluate(canvas => canvas.toDataURL());
+    await page.locator('#tabBtnGeneral').click();
+    await defaultFont.selectOption('system');
+    await page.locator('#tabBtnAppearance').click();
+    await page.evaluate(() => document.fonts.ready);
+    const previewSystem = await preview.evaluate(canvas => canvas.toDataURL());
+    check('Appearance preview renders labels with the global label font', previewCaveat !== previewSystem);
+
+    const fontRange = page.locator('#themeFontSizeRange');
+    const fontRangeAttrs = await fontRange.evaluate(el => ({ min: el.min, max: el.max, step: el.step }));
+    check('Appearance font size slider has expected range attributes',
+      fontRangeAttrs.min === '8' && fontRangeAttrs.max === '48' && fontRangeAttrs.step === '1', fontRangeAttrs);
+    await fontRange.evaluate(el => { el.value = '18'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    check('Appearance font size slider updates readout smoothly', await page.locator('#themeFontSizeValue').textContent() === '18 px');
+    const previewSize18 = await preview.evaluate(canvas => canvas.toDataURL());
+    check('Appearance font size slider updates preview canvas immediately', previewSize18 !== previewSystem);
+    await page.locator('#resetThemeDefaults').click();
+    check('Reset theme defaults restores 14 px font size',
+      await page.locator('#themeFontSizeValue').textContent() === '14 px' && await fontRange.inputValue() === '14');
+    await page.locator('#settingsCloseBtn').click();
+
+    await page.evaluate(() => window.__labels.load({ version: 3, model: {
+      points: [{ id: 'p', x: 300, y: 300, label: { text: 'P', fontSize: -2 } }],
+      labels: [
+        { id: 'f0', text: 'Default', pos: { x: 400, y: 300 }, fontSize: 0 },
+        { id: 'f4', text: 'Large', pos: { x: 400, y: 380 }, fontSize: 4, textStyles: [{ start: 0, end: 2, fontSize: 18 }] },
+      ],
+    } }));
+    await page.locator('#zoomMenu').click();
+    await page.locator('#settingsBtn').click();
+    await page.locator('#tabBtnAppearance').click();
+    await fontRange.evaluate(el => {
+      el.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      el.value = '48';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.value = '20';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    });
+    check('Dragging default font size slider to 48 and back to 20 updates theme display',
+      await page.locator('#themeFontSizeValue').textContent() === '20 px');
+    const shiftedSizes = await page.evaluate(() => {
+      const { runtime } = window.__labels.state();
+      return {
+        def: window.__labels.defaultFontSize(),
+        p: window.__labels.fontSizePx(runtime.points.p.label.fontSize),
+        f0: window.__labels.fontSizePx(runtime.labels.f0.fontSize),
+        f4: window.__labels.fontSizePx(runtime.labels.f4.fontSize),
+        inline: runtime.labels.f4.textStyles[0].fontSize,
+      };
+    });
+    check('Changing default font size from 14 to 20 shifts all existing and inline labels by +6 without clamp drift',
+      shiftedSizes.def === 20 && shiftedSizes.p === 18 && shiftedSizes.f0 === 20 && shiftedSizes.f4 === 24 && shiftedSizes.inline === 24,
+      shiftedSizes);
+    await page.locator('#settingsCloseBtn').click();
+
+    await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f0' }));
+    check('Selecting an existing default label displays the new 20 px size', await page.locator('#labelFontSizeValue').textContent() === '20 px');
+    await page.evaluate(() => window.__labels.select(null));
+    await page.locator('#modeLabel').click();
+    await page.mouse.click(220, 220);
+    const createdSize = await page.evaluate(() => {
+      const labels = Object.values(window.__labels.state().runtime.labels);
+      const created = labels[labels.length - 1];
+      return { delta: created.fontSize, px: window.__labels.fontSizePx(created.fontSize) };
+    });
+    check('A newly created label uses the updated 20 px default size', createdSize.delta === 0 && createdSize.px === 20, createdSize);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    check('Updated 20 px default font size persists across reload', await page.evaluate(() => window.__labels.defaultFontSize() === 20));
+    await page.locator('#modeLabel').click();
+    await page.mouse.click(220, 220);
+    const reloadedCreatedPx = await page.evaluate(() => {
+      const labels = Object.values(window.__labels.state().runtime.labels);
+      return window.__labels.fontSizePx(labels[labels.length - 1].fontSize);
+    });
+    check('A newly created label after reload uses the persisted 20 px default size', reloadedCreatedPx === 20, reloadedCreatedPx);
+
+    await page.locator('#zoomMenu').click();
+    await page.locator('#settingsBtn').click();
+    await page.locator('#tabBtnAppearance').click();
+    await page.locator('#resetThemeDefaults').click();
+    const restoredSizes = await page.evaluate(() => {
+      const labels = Object.values(window.__labels.state().runtime.labels);
+      return {
+        def: window.__labels.defaultFontSize(),
+        createdPx: window.__labels.fontSizePx(labels[labels.length - 1].fontSize),
+        text: document.getElementById('themeFontSizeValue')?.textContent,
+        range: (document.getElementById('themeFontSizeRange'))?.value,
+      };
+    });
+    check('Resetting theme defaults shifts labels back to 14 px',
+      restoredSizes.def === 14 && restoredSizes.createdPx === 14 && restoredSizes.text === '14 px' && restoredSizes.range === '14',
+      restoredSizes);
     check('No browser exceptions', results.errors.length === 0, results.errors);
   } catch (error) {
     results.errors.push(error.stack || String(error));
