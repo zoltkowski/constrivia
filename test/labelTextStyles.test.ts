@@ -21,6 +21,13 @@ describe('inline label styles', () => {
     expect(ranges).toEqual([{ start: 0, end: 4, bold: true }]);
     expect(applyLabelTextStyle('ABCD', ranges, 1, 1, null)).toEqual(ranges);
   });
+  it('retains and merges font families through edits and validates imported values', () => {
+    const ranges = applyLabelTextStyle('ABC', [], 0, 2, { fontFamily: 'caveat' });
+    const edited = editLabelTextStyles('ABC', 'AXBC', ranges, { start: 1, end: 1 });
+    expect(labelTextStyleAt(edited, 1).fontFamily).toBe('caveat');
+    expect(labelTextStyleAt(edited, 2).fontFamily).toBe('caveat');
+    expect(labelTextStyleAt([{ start: 0, end: 1, fontFamily: 'bad' as any }], 0)).toEqual({});
+  });
   it('limits imported font sizes and rejects invalid colors', () => {
     expect(labelTextStyleAt([{ start: 0, end: 1, fontSize: 999, color: 'url(evil)' }], 0)).toEqual({ fontSize: 48 });
   });
@@ -63,6 +70,13 @@ function canvas() {
 }
 
 describe('formatted canvas labels', () => {
+  it('uses the inherited family for ordinary glyphs and an inline override for a range', () => {
+    const { ctx, drawn } = canvas();
+    ctx.font = '20px "Constrivia Caveat", sans-serif';
+    renderFormattedText(ctx, 'AB', 0, 0, [{ start: 1, end: 2, fontFamily: 'kalam' }]);
+    expect(drawn[0].font).toContain('Constrivia Caveat');
+    expect(drawn[1].font).toContain('Constrivia Kalam');
+  });
   it('keeps script and math layout unchanged when applying only a color', () => {
     const { ctx } = canvas();
     const text = 'A^2 + B_1\n√{A/B}';

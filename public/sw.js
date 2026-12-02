@@ -1,5 +1,5 @@
 /* sw.js */
-const CACHE_VERSION = "v8"; // podbij przy zmianach SW
+const CACHE_VERSION = "v9"; // podbij przy zmianach SW
 const CACHE_STATIC = `constrivia-static-${CACHE_VERSION}`;
 const CACHE_HTML = `constrivia-html-${CACHE_VERSION}`;
 
@@ -8,6 +8,13 @@ const PRECACHE_URLS = [
   "/index.html",
   "/manifest.webmanifest",
   "/icon.svg",
+  "/fonts/fonts.css",
+  "/fonts/Caveat-Regular.woff2",
+  "/fonts/Kalam-Regular.woff2",
+  "/fonts/NotoSans-Regular.woff2",
+  "/fonts/NotoSansMath-Regular.woff2",
+  "/fonts/STIXTwoText-Regular.woff2",
+  "/fonts/STIXTwoMath-Regular.woff2",
   "/styles.css",       // jeśli faktycznie istnieje jako stały plik
   "/ocr/paddle-v1/latin-rec.onnx",
   "/ocr/paddle-v1/latin_dict.txt",
@@ -39,7 +46,7 @@ async function readCache(cache, req) {
     // The module loader can send a different Origin header than install-time
     // fetch. Both requests address the same immutable, same-origin asset.
     const path = new URL(typeof req === 'string' ? req : req.url, self.location.origin).pathname;
-    const ignoreVary = path.startsWith('/assets/') || path.startsWith('/ocr/');
+    const ignoreVary = path.startsWith('/assets/') || path.startsWith('/ocr/') || path.startsWith('/fonts/');
     return cache ? await cache.match(req, { ignoreVary }) : null;
   } catch (_) { return null; }
 }

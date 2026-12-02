@@ -8,6 +8,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
   <title>Constrivia</title>
+  <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
 <body class="theme-dark">
   <div class="app">
@@ -141,6 +142,9 @@
               <label for="labelText">Tekst</label>
               <textarea id="labelText" rows="1" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';" style="flex:1; min-width:120px; height:auto; padding:0.25em 0.5em; box-sizing:border-box; overflow:hidden; resize:vertical; font-family: sans-serif;"></textarea>
               <button type="button" id="labelGreekToggle" class="tool icon-btn label-greek-toggle" title="Klawiatura symboli" aria-label="Klawiatura symboli" aria-pressed="false">Aa</button>
+            </div>
+            <div class="tool-row" id="labelFamilyRow" style="display:none; align-items:center; gap:8px;">
+              <label for="labelFontFamily" id="labelFontFamilyLabel">Krój</label><select id="labelFontFamily" aria-label="Krój etykiety" title="Zaznacz fragment, aby zmienić jego krój; bez zaznaczenia zmiana dotyczy całej etykiety."><option value="inherit" id="labelFontInherit">Domyślny</option><option id="labelFontSystem" value="system">Systemowy</option><option value="caveat">Caveat</option><option value="kalam">Kalam</option><option value="stix">STIX Two</option><option value="mixed" id="labelFontMixed" disabled>Różne</option></select>
             </div>
             <div class="tool-row label-font-row" id="labelFontRow" style="display:none;">
               <div class="label-font-size-group">
@@ -608,6 +612,7 @@
           </div>
           <div class="config-section" style="margin-top: 16px;">
             <div style="padding: 12px;">
+              <label id="defaultLabelFontFamilyLabel" for="defaultLabelFontFamily" style="display:block; margin-bottom:8px; font-size:14px;">Domyślny krój etykiet</label><select id="defaultLabelFontFamily" style="margin-bottom:14px;"><option id="defaultLabelFontSystem" value="system">Systemowy</option><option value="caveat">Caveat</option><option value="kalam">Kalam</option><option value="stix">STIX Two</option></select>
               <label id="defaultInkWidthLabel" for="defaultInkWidth" style="display:block; margin-bottom:8px; font-size:14px; color:var(--fg);">Domyślna grubość pisma odręcznego</label>
               <input type="number" id="defaultInkWidth" min="0.1" max="50" step="0.1" value="3" style="width:100%; box-sizing:border-box; padding:8px; margin-bottom:16px; font-size:14px; border:1px solid var(--border); border-radius:4px; background:var(--bg); color:var(--fg);">
               <label style="display:flex; gap:8px; align-items:center; margin-bottom:12px;"><input type="checkbox" id="defaultInkPressure" checked><span id="defaultInkPressureLabel">Uwzględniaj siłę nacisku</span></label>

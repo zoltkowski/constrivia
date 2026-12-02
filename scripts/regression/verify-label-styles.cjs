@@ -296,7 +296,59 @@ function check(name, passed, data) {
     await page.evaluate(() => window.__labels.select(null));
     await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
     check('The palette stays closed in a new session after disabling the option', !(await page.locator('#labelGreekRow').isVisible()));
-        check('No browser exceptions', results.errors.length === 0, results.errors);
+
+    await page.setViewportSize({ width: 1100, height: 850 });
+    const defaultFont = page.locator('#defaultLabelFontFamily');
+    const font = page.locator('#labelFontFamily');
+    await page.locator('#zoomMenu').click();
+    await page.locator('#settingsBtn').click();
+    await defaultFont.selectOption('caveat');
+    await page.locator('#settingsCloseBtn').click();
+    await page.evaluate(() => window.__labels.load({ version: 3, model: { labels: [{
+      id: 'f', text: 'Zażółć gęślą jaźń. α + β = 90°; ∡ABC; AB ⟂ CD; k ∥ l',
+      pos: { x: 200, y: 380 }, textStyles: [{ start: 0, end: 6, bold: true }],
+    }] } }));
+    await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+    await selectText(0, 0);
+    check('An old label inherits the selected global font', await font.inputValue() === 'inherit' && (await read('free', 'f')).fontFamily === undefined);
+    await page.evaluate(() => document.fonts.ready);
+    const inheritedWidths = await page.evaluate(async () => {
+      const { runtime } = window.__labels.state();
+      const label = { ...runtime.labels.f, text: 'MMMMmmmm', textStyles: undefined };
+      return [window.__labels.dimensions(label).width, window.__labels.dimensions({ ...label, fontFamily: 'system' }).width];
+    });
+    check('The global handwriting font affects canvas measurement', Math.abs(inheritedWidths[0] - inheritedWidths[1]) > 1, inheritedWidths);
+
+    await font.selectOption('stix');
+    check('At the caret, the font applies to the whole label', (await read('free', 'f')).fontFamily === 'stix');
+    await selectText(0, 6);
+    await font.selectOption('kalam');
+    let fontLabel = await read('free', 'f');
+    check('Font selection changes only the chosen range and preserves other styles', fontLabel.fontFamily === 'stix' &&
+      fontLabel.textStyles.some(range => range.start === 0 && range.end === 6 && range.bold && range.fontFamily === 'kalam'), fontLabel);
+    check('Changing the font preserves the text selection', await input.evaluate(el => el.selectionStart === 0 && el.selectionEnd === 6));
+    await page.locator('#undo').click();
+    check('Undo removes the selected-range font', !(await read('free', 'f')).textStyles.some(range => range.fontFamily));
+    await page.locator('#redo').click();
+    check('Redo restores the selected-range font', (await read('free', 'f')).textStyles.some(range => range.fontFamily === 'kalam'));
+    const fontsSnapshot = await page.evaluate(() => JSON.parse(JSON.stringify(window.__labels.save())));
+    await page.evaluate(doc => { window.__labels.load(doc); window.__labels.copy(); }, fontsSnapshot);
+    fontLabel = await read('free', 'f');
+    const fontCopy = Object.values((await state()).runtime.labels).find(label => label.id !== 'f');
+    check('Saving and copying preserve whole and fragment fonts', fontLabel.fontFamily === 'stix' &&
+      fontLabel.textStyles.some(range => range.fontFamily === 'kalam') && fontCopy?.fontFamily === fontLabel.fontFamily &&
+      JSON.stringify(fontCopy?.textStyles) === JSON.stringify(fontLabel.textStyles), fontCopy);
+    await page.evaluate(() => window.__labels.select({ kind: 'free', id: 'f' }));
+    await selectText(0, 0);
+    await font.selectOption('inherit');
+    fontLabel = await read('free', 'f');
+    check('Restoring inheritance clears only font overrides', fontLabel.fontFamily === undefined &&
+      fontLabel.textStyles.some(range => range.bold) && !fontLabel.textStyles.some(range => range.fontFamily), fontLabel);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('#zoomMenu').click();
+    await page.locator('#settingsBtn').click();
+    check('The global font persists across reload', await defaultFont.inputValue() === 'caveat');
+    check('No browser exceptions', results.errors.length === 0, results.errors);
   } catch (error) {
     results.errors.push(error.stack || String(error));
     process.exitCode = 1;

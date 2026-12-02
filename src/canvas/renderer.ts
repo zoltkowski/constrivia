@@ -1,3 +1,5 @@
+import { labelFontStack } from '../core/labelFonts';
+import type { LabelFontFamily } from '../core/labelFonts';
 import { hasIndependentLineDirection } from '../core/lineSubdivision';
 import { spatialIntensity, spatialLineType } from './spatialAppearance';
 import { parseMathLabel, type MathLabelPart } from './labelFractions';
@@ -788,7 +790,7 @@ export function renderPolygonsAndLines(
           ctx.save();ctx.globalAlpha*=spatialIntensity(line,THEME);
           drawLblText(
             ctx,
-            { text: line.label.text, color: line.label.color ?? THEME.defaultStroke, fontSize: line.label.fontSize, textAlign: line.label.textAlign, textStyles: line.label.textStyles },
+            { text: line.label.text, color: line.label.color ?? THEME.defaultStroke, fontSize: line.label.fontSize, fontFamily: line.label.fontFamily, textAlign: line.label.textAlign, textStyles: line.label.textStyles },
             ext.center,
             selected,
             off,
@@ -1076,7 +1078,7 @@ export function renderAngles(
         ctx.stroke();
         if(selectedAngleId===angleId)applySelectionStyle(ctx,style.width,THEME.highlight);
       }
-      if(ang.label&&!ang.label.hidden)drawLabelText(ctx,{text:ang.label.text,color:ang.label.color??THEME.defaultStroke,fontSize:ang.label.fontSize,textAlign:ang.label.textAlign,textStyles:ang.label.textStyles},v,selectedLabel?.kind==='angle'&&selectedLabel.id===angleId,ang.label.offset??defaultAngleLabelOffset(angleId),(deps as any).worldToCanvas,labelFontSizePx,getLabelAlignment,dpr,THEME.highlight,(deps as any).LABEL_PADDING_X,(deps as any).LABEL_PADDING_Y);
+      if(ang.label&&!ang.label.hidden)drawLabelText(ctx,{text:ang.label.text,color:ang.label.color??THEME.defaultStroke,fontSize:ang.label.fontSize,fontFamily:ang.label.fontFamily,textAlign:ang.label.textAlign,textStyles:ang.label.textStyles},v,selectedLabel?.kind==='angle'&&selectedLabel.id===angleId,ang.label.offset??defaultAngleLabelOffset(angleId),(deps as any).worldToCanvas,labelFontSizePx,getLabelAlignment,dpr,THEME.highlight,(deps as any).LABEL_PADDING_X,(deps as any).LABEL_PADDING_Y);
       ctx.restore();return;
     }
     if (style.fill) {
@@ -1149,7 +1151,7 @@ export function renderAngles(
       const selectedLbl = (selectedLabel?.kind === 'angle' && selectedLabel.id === angleId) || multiSelectedAngles.has(angleId);
       drawLabelText(
         ctx,
-        { text: ang.label.text, color: ang.label.color ?? THEME.defaultStroke, fontSize: ang.label.fontSize, textAlign: ang.label.textAlign, textStyles: ang.label.textStyles },
+        { text: ang.label.text, color: ang.label.color ?? THEME.defaultStroke, fontSize: ang.label.fontSize, fontFamily: ang.label.fontFamily, textAlign: ang.label.textAlign, textStyles: ang.label.textStyles },
         v,
         selectedLbl,
         off,
@@ -1269,7 +1271,7 @@ export function renderPoints(
         || (deps as any).multiSelectedPoints?.has(pointId);
       drawLabelText(
         ctx,
-        { text: p.label.text, color: p.label.color ?? THEME.defaultStroke, fontSize: p.label.fontSize, textAlign: p.label.textAlign, textStyles: p.label.textStyles },
+        { text: p.label.text, color: p.label.color ?? THEME.defaultStroke, fontSize: p.label.fontSize, fontFamily: p.label.fontFamily, textAlign: p.label.textAlign, textStyles: p.label.textStyles },
         { x: p.x, y: p.y },
         selected,
         off,
@@ -1353,7 +1355,7 @@ export function renderFreeLabels(
     if (lab.hidden && !showHidden) return;
     const labelId = String(lab.id);
     const selected = (selectedLabel?.kind === 'free' && selectedLabel.id === labelId) || (multiSelectedLabels?.has(labelId));
-    drawLabelText(ctx, { text: lab.text, color: lab.color, fontSize: lab.fontSize, textAlign: lab.textAlign, textStyles: lab.textStyles }, lab.pos, selected, undefined, worldToCanvas, labelFontSizePx, getLabelAlignment, dpr, THEME.highlight, LABEL_PADDING_X, LABEL_PADDING_Y);
+    drawLabelText(ctx, { text: lab.text, color: lab.color, fontSize: lab.fontSize, fontFamily: lab.fontFamily, textAlign: lab.textAlign, textStyles: lab.textStyles }, lab.pos, selected, undefined, worldToCanvas, labelFontSizePx, getLabelAlignment, dpr, THEME.highlight, LABEL_PADDING_X, LABEL_PADDING_Y);
   });
 }
 
@@ -1398,7 +1400,7 @@ export function renderMeasurementLabels(
     ctx.translate(label.pos.x, label.pos.y);
     ctx.scale(1 / zoomFactor, 1 / zoomFactor);
     const fontSize = labelFontSizePx(label.fontSize);
-    ctx.font = `${fontSize}px sans-serif`;
+    ctx.font = `${fontSize}px ${labelFontStack(label.fontFamily)}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const displayText = text || '—';
@@ -1795,6 +1797,7 @@ type StyledGlyph = {
 const canvasFontSize = (font: string) => Number(font.match(/([\d.]+)px/)?.[1]) || 16;
 function layoutStyledPlain(ctx: CanvasRenderingContext2D, text: string, styles: LabelTextStyleRange[], sourceOffset: number) {
   const baseSize = canvasFontSize(ctx.font);
+  const baseFamily = ctx.font.slice(ctx.font.indexOf('px') + 3);
   const glyphs: StyledGlyph[] = [];
   let height = baseSize * 1.2;
   const append = (start: number, end: number, script?: string) => {
@@ -1803,7 +1806,7 @@ function layoutStyledPlain(ctx: CanvasRenderingContext2D, text: string, styles: 
       const style = labelTextStyleAt(styles, sourceOffset + i);
       const size = style.fontSize ?? baseSize;
       const offset = script === '_' ? size * 0.3 : script === '^' ? -size * 0.4 : 0;
-      const font = `${style.italic ? 'italic ' : ''}${style.bold ? 'bold ' : ''}${size * (script ? 0.7 : 1)}px sans-serif`;
+      const font = `${style.italic ? 'italic ' : ''}${style.bold ? 'bold ' : ''}${size * (script ? 0.7 : 1)}px ${style.fontFamily ? labelFontStack(style.fontFamily) : baseFamily}`;
       ctx.save();
       ctx.font = font;
       ctx.textBaseline = 'middle';
@@ -1978,13 +1981,13 @@ export function renderFormattedText(ctx: CanvasRenderingContext2D, text: string,
 // Label layout and rendering helpers.
 export function getLabelScreenDimensions(
   ctx: CanvasRenderingContext2D | null,
-  label: { text: string; fontSize?: number; textStyles?: LabelTextStyleRange[] },
+  label: { text: string; fontSize?: number; fontFamily?: LabelFontFamily; textStyles?: LabelTextStyleRange[] },
   labelFontSizePx: (delta?: number, base?: number) => number
 ) {
   if (!ctx) return { width: 0, height: 0, lines: [] as string[], lineWidths: [] as number[], lineHeights: [] as number[], lineHeight: 0 };
   const fontSize = labelFontSizePx(label.fontSize);
   ctx.save();
-  ctx.font = `${fontSize}px sans-serif`;
+  ctx.font = `${fontSize}px ${labelFontStack(label.fontFamily)}`;
   let text = label.text;
   while (text.endsWith('\n')) text = text.slice(0, -1);
   const lines = text.split('\n');
@@ -2009,7 +2012,7 @@ export function getLabelScreenDimensions(
 // Used by label UI flow.
 export function drawLabelText(
   ctx: CanvasRenderingContext2D | null,
-  label: { text: string; color?: string; fontSize?: number; textAlign?: string; textStyles?: LabelTextStyleRange[] },
+  label: { text: string; color?: string; fontSize?: number; fontFamily?: LabelFontFamily; textAlign?: string; textStyles?: LabelTextStyleRange[] },
   anchor: { x: number; y: number },
   selected: boolean,
   screenOffset: { x: number; y: number } | undefined,
@@ -2028,7 +2031,7 @@ export function drawLabelText(
   const screenPos = { x: anchorScreen.x + (screenOffset?.x ?? 0), y: anchorScreen.y + (screenOffset?.y ?? 0) };
   ctx.translate(screenPos.x, screenPos.y);
   const fontSize = labelFontSizePx(label.fontSize);
-  ctx.font = `${fontSize}px sans-serif`;
+  ctx.font = `${fontSize}px ${labelFontStack(label.fontFamily)}`;
   const alignment = getLabelAlignment(label as any);
   ctx.textAlign = alignment === 'left' ? 'left' : 'center';
   ctx.textBaseline = 'middle';

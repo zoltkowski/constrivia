@@ -1,3 +1,4 @@
+import { isLabelFontFamily } from '../core/labelFonts';
 import type { LabelTextStyle, LabelTextStyleRange } from '../core/runtimeTypes';
 
 export function labelTextStyleAt(ranges: LabelTextStyleRange[] | undefined, index: number): LabelTextStyle {
@@ -8,6 +9,7 @@ export function labelTextStyleAt(ranges: LabelTextStyleRange[] | undefined, inde
       if (typeof range.italic === 'boolean') style.italic = range.italic;
       if (typeof range.vector === 'boolean') style.vector = range.vector;
       if (/^(?:#[\da-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},(?:0(?:\.\d+)?|1)\))$/i.test(range.color ?? '')) style.color = range.color;
+      if (isLabelFontFamily(range.fontFamily)) style.fontFamily = range.fontFamily;
       if (Number.isFinite(range.fontSize)) style.fontSize = Math.max(8, Math.min(48, range.fontSize!));
     }
   }
@@ -22,11 +24,12 @@ function compactStyles(styles: LabelTextStyle[]): LabelTextStyleRange[] {
     if (style.italic) clean.italic = true;
     if (style.vector) clean.vector = true;
     if (style.color) clean.color = style.color;
+    if (isLabelFontFamily(style.fontFamily)) clean.fontFamily = style.fontFamily;
     if (style.fontSize !== undefined) clean.fontSize = style.fontSize;
     if (!Object.keys(clean).length) return;
     const last = result[result.length - 1];
     if (last?.end === index && last.bold === clean.bold && last.italic === clean.italic &&
-        last.vector === clean.vector && last.color === clean.color && last.fontSize === clean.fontSize) last.end++;
+        last.vector === clean.vector && last.color === clean.color && last.fontSize === clean.fontSize && last.fontFamily === clean.fontFamily) last.end++;
     else result.push({ start: index, end: index + 1, ...clean });
   });
   return result;

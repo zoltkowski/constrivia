@@ -1,3 +1,5 @@
+import type { LabelFontFamily } from './labelFonts';
+export type { LabelFontFamily } from './labelFonts';
 import type { Cuboid, SpatialGroup, SpatialPointDefinition, SpatialAngleDefinition, SpatialSectionDefinition, Vec3 } from './spatialTypes';
 export type ObjectId = string;
 
@@ -12,7 +14,7 @@ export type PointFillMode = 'filled' | 'hollow';
 
 export type LabelSeq = { kind: 'upper' | 'lower' | 'greek'; idx: number };
 
-export type LabelTextStyle = { bold?: boolean; italic?: boolean; vector?: boolean; color?: string; fontSize?: number };
+export type LabelTextStyle = { bold?: boolean; italic?: boolean; vector?: boolean; color?: string; fontSize?: number; fontFamily?: LabelFontFamily };
 // Offsets refer to the source text (UTF-16), including mathematical notation.
 export type LabelTextStyleRange = LabelTextStyle & { start: number; end: number };
 
@@ -37,6 +39,7 @@ export type AngleStyle = StrokeStyle & {
 export type Label = {
   text: string;
   textStyles?: LabelTextStyleRange[];
+  fontFamily?: LabelFontFamily;
   offset?: { x: number; y: number };
   color?: string;
   hidden?: boolean;
@@ -52,6 +55,7 @@ export type CopiedStyle = {
   type?: 'solid' | 'dashed' | 'dotted';
   size?: number;
   fontSize?: number;
+  fontFamily?: LabelFontFamily;
   arcCount?: number;
   right?: boolean;
   fill?: string;
@@ -70,6 +74,7 @@ export type FreeLabel = {
   measurement?: BoundMeasurement;
   text: string;
   textStyles?: LabelTextStyleRange[];
+  fontFamily?: LabelFontFamily;
   pos: { x: number; y: number };
   color?: string;
   hidden?: boolean;

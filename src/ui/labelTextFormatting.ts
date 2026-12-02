@@ -1,4 +1,5 @@
 import type { Label, LabelTextStyle } from '../core/runtimeTypes';
+import { isLabelFontFamily, labelFontStack, type LabelFontFamily } from '../core/labelFonts';
 import { applyLabelTextStyle, editLabelTextStyles, labelTextStyleAt, wrapLabelTextStyles } from './labelTextStyles';
 
 export function initLabelTextFormatting(deps: {
@@ -14,6 +15,7 @@ export function initLabelTextFormatting(deps: {
   const italic = document.getElementById('labelInlineItalic') as HTMLButtonElement;
   const vector = document.getElementById('labelInlineVector') as HTMLButtonElement;
   const clear = document.getElementById('labelInlineClear') as HTMLButtonElement;
+  const family = document.getElementById('labelFontFamily') as HTMLSelectElement;
   const toggles = [[bold, 'bold'], [italic, 'italic'], [vector, 'vector']] as const;
 
   let beforeEdit: { start: number; end: number; wrappedOffset?: number } | undefined;
@@ -30,6 +32,13 @@ export function initLabelTextFormatting(deps: {
     const label = deps.getLabel();
     const styles = label ? stylesInScope(label) : [];
     const enabled = styles.length > 0;
+    family.disabled = !label;
+    if (label) {
+      input.style.fontFamily = labelFontStack(label.fontFamily);
+      const values = input.selectionStart === input.selectionEnd ? [isLabelFontFamily(label.fontFamily) ? label.fontFamily : undefined] : styles.map(style => style.fontFamily);
+      const first = values[0];
+      family.value = values.every(value => value === first) ? (first ?? 'inherit') : 'mixed';
+    }
     clear.disabled = !label || input.selectionStart === input.selectionEnd;
     for (const [button, key] of toggles) {
       button.disabled = !enabled;
@@ -53,6 +62,10 @@ export function initLabelTextFormatting(deps: {
       next.fontSize = patch.fontSize - deps.fontSize(0);
       rangePatch = { fontSize: undefined };
     }
+    if (whole && patch && 'fontFamily' in patch) {
+      next.fontFamily = patch.fontFamily;
+      rangePatch = { fontFamily: undefined };
+    }
     const textStyles = applyLabelTextStyle(label.text, label.textStyles, start, end, rangePatch);
     next.textStyles = textStyles.length ? textStyles : undefined;
     if (JSON.stringify(next) !== JSON.stringify(label)) {
@@ -66,6 +79,26 @@ export function initLabelTextFormatting(deps: {
     const active = label && stylesInScope(label).every(style => style[key]);
     apply({ [key]: !active });
   };
+  // Native select popovers move focus away from the editor, especially on touch.
+  // Capture before the popover opens and restore the exact selection and scroll.
+  let savedSelection: { start: number; end: number; direction: 'forward' | 'backward' | 'none'; top: number; left: number } | undefined;
+  const rememberSelection = () => {
+    savedSelection = { start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection ?? 'none', top: input.scrollTop, left: input.scrollLeft };
+  };
+  family.addEventListener('pointerdown', rememberSelection);
+  family.addEventListener('focus', () => { if (!savedSelection) rememberSelection(); });
+  family.addEventListener('change', () => {
+    const value = family.value;
+    if (!['inherit', 'system', 'caveat', 'kalam', 'stix'].includes(value)) return;
+    const saved = savedSelection;
+    if (saved) input.setSelectionRange(saved.start, saved.end, saved.direction);
+    apply({ fontFamily: value === 'inherit' ? undefined : value as LabelFontFamily });
+    input.focus({ preventScroll: true });
+    if (saved) { input.setSelectionRange(saved.start, saved.end, saved.direction); input.scrollTop = saved.top; input.scrollLeft = saved.left; }
+    savedSelection = undefined;
+    refresh();
+  });
+  family.addEventListener('blur', () => { savedSelection = undefined; });
   for (const [button, key] of toggles) {
     button.addEventListener('pointerdown', event => event.preventDefault());
     button.addEventListener('click', () => toggle(key));

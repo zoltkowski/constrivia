@@ -132,6 +132,7 @@ import { initCanvasEvents } from './canvas/events';
 import { makeCanvasHandlers, handlePointerRelease as handlersHandlePointerRelease, handleCanvasPointerMove, handlePointerMoveEarly, handlePointerMoveTransforms, handlePointerMoveCircle, handlePointerMoveLine, handlePointerDownEarly } from './canvas/handlers';
 import { createLabelHelpers } from './ui/labelHelpers';
 import { initLabelTextFormatting } from './ui/labelTextFormatting';
+import { getDefaultLabelFontFamily, setDefaultLabelFontFamily, isLabelFontFamily } from './core/labelFonts';
 import { createStyleHelpers } from './ui/styler';
 import { createStyleSelectionHandlers } from './ui/styleSelection';
 import { createStylePaletteHandlers } from './ui/stylePalette';
@@ -1333,39 +1334,128 @@ const INK_MIN_SAMPLE_PX = 0.6;
 let activeInkStroke: ActiveInkStroke | null = null;
 const handwritingGrouper = new HandwritingGrouper();
 let recognizingInk = false;
+const DISMISSED_CLIPBOARD_IMAGE_KEY = 'geometry.dismissedClipboardImageHash';
 let clipboardImage: Blob | null = null;
-let clipboardOcrDismissed = false;
-let lastClipboardImageHash: string | null = null;
+let clipboardImageDigest: string | null = null;
+let dismissedClipboardImageHash: string | null = null;
+try { dismissedClipboardImageHash = sessionStorage.getItem(DISMISSED_CLIPBOARD_IMAGE_KEY); } catch {}
 let clipboardProbeVersion = 0;
+
+function setDismissedClipboardImageHash(hash: string | null) {
+  dismissedClipboardImageHash = hash;
+  try {
+    if (hash) sessionStorage.setItem(DISMISSED_CLIPBOARD_IMAGE_KEY, hash);
+    else sessionStorage.removeItem(DISMISSED_CLIPBOARD_IMAGE_KEY);
+  } catch {}
+}
 
 async function clipboardImageHash(image: Blob) {
   const digest = await crypto.subtle.digest('SHA-256', await image.arrayBuffer());
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+async function hasGrantedClipboardReadPermission() {
+  try {
+    if (!navigator.clipboard?.read || !navigator.permissions?.query) return false;
+    const permission = await navigator.permissions.query({ name: 'clipboard-read' as PermissionName });
+    return permission.state === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+async function findImageInSystemClipboard(): Promise<Blob | null> {
+  const items = await navigator.clipboard.read();
+  for (const item of items) {
+    const type = item.types.find(value => value.startsWith('image/'));
+    if (type) return await item.getType(type);
+  }
+  return null;
+}
+
+async function clearSystemClipboard(): Promise<'cleared' | 'unavailable' | 'failed'> {
+  const hasWriteText = typeof navigator.clipboard?.writeText === 'function';
+  const ClipboardItemCtor = (window as unknown as { ClipboardItem?: typeof ClipboardItem }).ClipboardItem;
+  const hasWriteItem = typeof navigator.clipboard?.write === 'function' && typeof ClipboardItemCtor === 'function';
+  if (!hasWriteText && !hasWriteItem) return 'unavailable';
+  if (hasWriteText) {
+    try {
+      await navigator.clipboard.writeText('');
+      return 'cleared';
+    } catch { /* Fall back to ClipboardItem when writeText is rejected. */ }
+  }
+  if (hasWriteItem && ClipboardItemCtor) {
+    try {
+      await navigator.clipboard.write([new ClipboardItemCtor({ 'text/plain': new Blob([''], { type: 'text/plain' }) })]);
+      return 'cleared';
+    } catch { /* Clipboard write failed. */ }
+  }
+  return 'failed';
+}
+
+async function dismissClipboardOcr() {
+  const image = clipboardImage;
+  const digest = clipboardImageDigest;
+  clipboardImage = null;
+  clipboardImageDigest = null;
+  const version = ++clipboardProbeVersion;
+  if (digest) setDismissedClipboardImageHash(digest);
+  updateSelectionButtons();
+  const clearPromise = clearSystemClipboard();
+  const hashPromise = !digest && image ? clipboardImageHash(image).catch(() => null) : Promise.resolve(digest);
+  const [clearStatus, hash] = await Promise.all([clearPromise, hashPromise]);
+  if (version === clipboardProbeVersion && hash) setDismissedClipboardImageHash(hash);
+  if (version !== clipboardProbeVersion) return;
+  if (clearStatus === 'unavailable') {
+    spatialHint('Ukryto OCR, ale nie można wyczyścić schowka w tej przeglądarce.', 'OCR hidden, but this browser cannot clear the clipboard.');
+    return;
+  }
+  if (clearStatus === 'failed') {
+    spatialHint('Ukryto OCR, ale nie udało się wyczyścić schowka.', 'OCR hidden, but the clipboard could not be cleared.');
+    return;
+  }
+  if (await hasGrantedClipboardReadPermission()) {
+    try {
+      const remaining = await findImageInSystemClipboard();
+      if (version === clipboardProbeVersion && !remaining) setDismissedClipboardImageHash(null);
+    } catch { /* Keep dismissed hash when clipboard verification fails. */ }
+  }
+  if (version === clipboardProbeVersion) {
+    spatialHint('Wyczyszczono schowek i ukryto OCR.', 'Clipboard cleared and OCR hidden.');
+  }
+}
+
 async function probeClipboardImage() {
-  if (!clipboardOcrDismissed || recognizingInk || (!localOcrEnabled && !onlineOcrEnabled)) return;
+  if (recognizingInk || (!localOcrEnabled && !onlineOcrEnabled)) return;
   const version = ++clipboardProbeVersion;
   try {
-    if (!navigator.clipboard?.read || !navigator.permissions?.query) return;
-    const permission = await navigator.permissions.query({ name: 'clipboard-read' as PermissionName });
-    if (permission.state !== 'granted') return;
-    const items = await navigator.clipboard.read();
-    for (const item of items) {
-      const type = item.types.find(value => value.startsWith('image/'));
-      if (!type) continue;
-      const image = await item.getType(type);
-      const hash = await clipboardImageHash(image);
-      if (version !== clipboardProbeVersion || !clipboardOcrDismissed) return;
-      if (hash !== lastClipboardImageHash) {
-        clipboardImage = image;
-        lastClipboardImageHash = hash;
-        clipboardOcrDismissed = false;
+    if (!(await hasGrantedClipboardReadPermission())) return;
+    if (version !== clipboardProbeVersion) return;
+    const image = await findImageInSystemClipboard();
+    if (version !== clipboardProbeVersion) return;
+    if (!image) {
+      setDismissedClipboardImageHash(null);
+      if (clipboardImage !== null) {
+        clipboardImage = null;
+        clipboardImageDigest = null;
         updateSelectionButtons();
       }
       return;
     }
-  } catch { /* Clipboard access is optional until the user clicks OCR or pastes. */ }
+    const hash = await clipboardImageHash(image);
+    if (version !== clipboardProbeVersion) return;
+    if (hash === dismissedClipboardImageHash) {
+      if (clipboardImage !== null) {
+        clipboardImage = null;
+        clipboardImageDigest = null;
+        updateSelectionButtons();
+      }
+      return;
+    }
+    clipboardImage = image;
+    clipboardImageDigest = hash;
+    updateSelectionButtons();
+  } catch { /* Clipboard access is optional until permission is granted or the user pastes. */ }
 }
 let localOcrEnabled = true;
 let onlineOcrEnabled = true;
@@ -1425,26 +1515,6 @@ async function convertSelectedHandwriting() {
     updateSelectionButtons();
   }
 }
-async function readClipboardImage() {
-  try {
-    if (!navigator.clipboard?.read) throw new Error('Clipboard read unavailable');
-    const items = await navigator.clipboard.read();
-    for (const item of items) {
-      const type = item.types.find(value => value.startsWith('image/'));
-      if (type) {
-        clipboardImage = await item.getType(type);
-        lastClipboardImageHash = await clipboardImageHash(clipboardImage);
-        updateSelectionButtons();
-        await convertClipboardImage();
-        return;
-      }
-    }
-    spatialHint('W schowku nie ma obrazu. Skopiuj obraz i spróbuj ponownie.', 'There is no image in the clipboard. Copy an image and try again.');
-  } catch {
-    spatialHint('Nie można odczytać schowka. Zezwól na dostęp lub wklej obraz skrótem Ctrl+V.', 'Cannot read the clipboard. Allow access or paste the image with Ctrl+V.');
-  }
-}
-
 async function convertClipboardImage() {
   if (!clipboardImage || recognizingInk || (!localOcrEnabled && !onlineOcrEnabled)) return;
   const apiKey = onlineOcrEnabled ? document.querySelector<HTMLInputElement>('#openRouterOcrKey')?.value.trim() : undefined;
@@ -1452,7 +1522,7 @@ async function convertClipboardImage() {
     spatialHint('Wpisz klucz API OpenRouter w ustawieniach OCR.', 'Enter an OpenRouter API key in OCR settings.');
     return;
   }
-  const image = clipboardImage, originalDocument = runtime;
+  const image = clipboardImage, digest = clipboardImageDigest, originalDocument = runtime;
   const rect = canvas.getBoundingClientRect();
   const pos = canvasToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
   recognizingInk = true;
@@ -1471,7 +1541,9 @@ async function convertClipboardImage() {
       textAlign: 'left', color: THEME.defaultStroke, fontSize: 0
     } });
     clipboardImage = null;
-    clipboardOcrDismissed = true;
+    clipboardImageDigest = null;
+    ++clipboardProbeVersion;
+    setDismissedClipboardImageHash(digest ?? await clipboardImageHash(image).catch(() => null));
     pushHistory();
     draw();
     spatialHint('Dodano etykietę z tekstem z obrazu.', 'Added a label with text from the image.');
@@ -10464,6 +10536,7 @@ function initRuntime() {
     localOcrEnabled = localOcrToggle.checked;
     try { localStorage.setItem('geometry.localOcrEnabled', String(localOcrEnabled)); } catch {}
     updateSelectionButtons();
+    if (localOcrEnabled || onlineOcrEnabled) void probeClipboardImage();
   });
   onlineOcrToggle?.addEventListener('change', () => {
     onlineOcrEnabled = onlineOcrToggle.checked;
@@ -10471,6 +10544,7 @@ function initRuntime() {
     if (onlineOcrOptions) onlineOcrOptions.hidden = !onlineOcrEnabled;
     if (onlineOcrEnabled) void loadOcrModels?.();
     updateSelectionButtons();
+    if (localOcrEnabled || onlineOcrEnabled) void probeClipboardImage();
   });
   settingsBtn?.addEventListener('click', () => {
     if (settingsModal) {
@@ -10652,6 +10726,19 @@ function initRuntime() {
     });
   });
   
+  // Labels without an override inherit this user preference.
+  const defaultLabelFontInput = document.getElementById('defaultLabelFontFamily') as HTMLSelectElement | null;
+  if (defaultLabelFontInput) {
+    defaultLabelFontInput.value = getDefaultLabelFontFamily();
+    defaultLabelFontInput.addEventListener('change', () => {
+      if (!isLabelFontFamily(defaultLabelFontInput.value)) return;
+      setDefaultLabelFontFamily(defaultLabelFontInput.value);
+      labelTextFormatting?.refresh();
+      draw();
+    });
+  }
+  document.fonts?.addEventListener('loadingdone', () => draw());
+
   // Precision settings
   const defaultInkWidthInput = document.getElementById('defaultInkWidth') as HTMLInputElement | null;
   const defaultInkPressureInput = document.getElementById('defaultInkPressure') as HTMLInputElement | null;
@@ -11027,34 +11114,43 @@ function initRuntime() {
   document.getElementById('recognizeInkBtn')?.addEventListener('click', () => {
     if (clipboardImage) void convertClipboardImage();
     else if (selectedHandwritingIds().size) void convertSelectedHandwriting();
-    else void readClipboardImage();
   });
   document.getElementById('dismissClipboardOcrBtn')?.addEventListener('click', () => {
-    clipboardImage = null;
-    clipboardOcrDismissed = true;
-    ++clipboardProbeVersion;
-    updateSelectionButtons();
-    if (!navigator.clipboard?.writeText) {
-      spatialHint('Ukryto OCR, ale nie można wyczyścić schowka w tej przeglądarce.', 'OCR hidden, but this browser cannot clear the clipboard.');
-      return;
-    }
-    void navigator.clipboard.writeText('').then(
-      () => { lastClipboardImageHash = null; spatialHint('Wyczyszczono schowek i ukryto OCR.', 'Clipboard cleared and OCR hidden.'); },
-      () => spatialHint('Ukryto OCR, ale nie udało się wyczyścić schowka.', 'OCR hidden, but the clipboard could not be cleared.')
-    );
+    void dismissClipboardOcr();
   });
   window.addEventListener('focus', () => void probeClipboardImage());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void probeClipboardImage();
+  });
+  if (navigator.permissions?.query) {
+    void navigator.permissions.query({ name: 'clipboard-read' as PermissionName }).then(permission => {
+      permission.addEventListener('change', () => {
+        if (permission.state === 'granted') void probeClipboardImage();
+      });
+    }).catch(() => {});
+  }
+  void probeClipboardImage();
   document.addEventListener('paste', event => {
     const target = event.target as HTMLElement | null;
     if (target?.closest('input, textarea, [contenteditable="true"]')) return;
     if (!localOcrEnabled && !onlineOcrEnabled) return;
     const image = Array.from(event.clipboardData?.items || []).find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
-    if (!image) return;
+    if (!image) {
+      setDismissedClipboardImageHash(null);
+      ++clipboardProbeVersion;
+      if (clipboardImage !== null) {
+        clipboardImage = null;
+        clipboardImageDigest = null;
+        updateSelectionButtons();
+      }
+      return;
+    }
     event.preventDefault();
     clipboardImage = image;
-    clipboardOcrDismissed = false;
+    clipboardImageDigest = null;
+    setDismissedClipboardImageHash(null);
     ++clipboardProbeVersion;
-    void clipboardImageHash(image).then(hash => { if (clipboardImage === image) lastClipboardImageHash = hash; });
+    void clipboardImageHash(image).then(hash => { if (clipboardImage === image) clipboardImageDigest = hash; }).catch(() => {});
     updateSelectionButtons();
   });
   document.getElementById('groupObjectsBtn')?.addEventListener('click', () => {
@@ -13161,17 +13257,20 @@ function updateSelectionButtons() {
   const group = wholeObjectGroup(), groups = selectedGroups(), en = getLanguage() === 'en';
   const readOnlySymmetry=selectionHasSymmetry();
   const groupButton = document.getElementById('groupObjectsBtn');
+  const ocrEnabled = localOcrEnabled || onlineOcrEnabled;
+  const hasClipboardImage = clipboardImage !== null;
+  const hasHandwritingSelection = selectedHandwritingIds().size > 0;
   const recognizeButton = document.querySelector<HTMLButtonElement>('#recognizeInkBtn');
   if (recognizeButton) {
-    recognizeButton.style.display = (localOcrEnabled || onlineOcrEnabled) && (selectedHandwritingIds().size || (!clipboardOcrDismissed && !anySelection) || clipboardImage) ? 'inline-flex' : 'none';
+    recognizeButton.style.display = ocrEnabled && (hasClipboardImage || hasHandwritingSelection) ? 'inline-flex' : 'none';
     recognizeButton.disabled = recognizingInk;
-    recognizeButton.title = !clipboardImage && selectedHandwritingIds().size ? (en ? 'Convert handwriting to a label' : 'Zamień pismo na etykietę') : (en ? 'Recognize text from clipboard image' : 'Rozpoznaj tekst z obrazu ze schowka');
+    recognizeButton.title = !hasClipboardImage && hasHandwritingSelection ? (en ? 'Convert handwriting to a label' : 'Zamień pismo na etykietę') : (en ? 'Recognize text from clipboard image' : 'Rozpoznaj tekst z obrazu ze schowka');
     recognizeButton.setAttribute('aria-label', recognizeButton.title);
     recognizeButton.setAttribute('aria-busy', String(recognizingInk));
   }
   const dismissOcrButton = document.querySelector<HTMLButtonElement>('#dismissClipboardOcrBtn');
   if (dismissOcrButton) {
-    dismissOcrButton.style.display = (localOcrEnabled || onlineOcrEnabled) && !clipboardOcrDismissed && !selectedHandwritingIds().size && !anySelection ? 'inline-flex' : 'none';
+    dismissOcrButton.style.display = ocrEnabled && hasClipboardImage ? 'inline-flex' : 'none';
     dismissOcrButton.disabled = recognizingInk;
     dismissOcrButton.title = en ? 'Clear clipboard and hide OCR' : 'Wyczyść schowek i ukryj OCR';
     dismissOcrButton.setAttribute('aria-label', dismissOcrButton.title);
@@ -14515,6 +14614,8 @@ function updateStyleMenuValues() {
   const editingInk = selectedInkStrokeId !== null || mode === 'handwriting';
   if (labelTextRow) labelTextRow.style.display = labelEditing ? 'flex' : 'none';
   if (labelFontRow) labelFontRow.style.display = labelEditing ? 'flex' : 'none';
+  const labelFamilyRow = document.getElementById('labelFamilyRow');
+  if (labelFamilyRow) labelFamilyRow.style.display = labelEditing ? 'flex' : 'none';
   refreshLabelKeyboard(labelEditing);
   updateLabelFontControls();
   updateLabelAlignControl();

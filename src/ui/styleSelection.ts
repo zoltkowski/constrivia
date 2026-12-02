@@ -190,7 +190,7 @@ export function createStyleSelectionHandlers(deps: StyleSelectionDeps) {
       else if (sel.kind === 'line') lbl = deps.getLineById(sel.id)?.label ?? null;
       else if (sel.kind === 'angle') lbl = deps.getAngleById(sel.id)?.label ?? null;
       if (lbl) {
-        return { sourceType: 'label' as const, color: lbl.color, fontSize: deps.normalizeLabelFontDelta(lbl.fontSize) };
+        return { sourceType: 'label' as const, color: lbl.color, fontFamily: lbl.fontFamily, fontSize: deps.normalizeLabelFontDelta(lbl.fontSize) };
       }
     }
     if (selectedInkStrokeId !== null) {
@@ -399,6 +399,7 @@ export function createStyleSelectionHandlers(deps: StyleSelectionDeps) {
           if (lab) {
             if (style.color !== undefined) lab.color = style.color;
             if (style.fontSize !== undefined) lab.fontSize = style.fontSize;
+            lab.fontFamily = style.fontFamily;
             changed = true;
           }
         } else if (sel.kind === 'point') {
@@ -406,6 +407,7 @@ export function createStyleSelectionHandlers(deps: StyleSelectionDeps) {
           if (p && p.label) {
             if (style.color !== undefined) p.label.color = style.color;
             if (style.fontSize !== undefined) p.label.fontSize = style.fontSize;
+            p.label.fontFamily = style.fontFamily;
             changed = true;
           }
         } else if (sel.kind === 'line') {
@@ -413,6 +415,7 @@ export function createStyleSelectionHandlers(deps: StyleSelectionDeps) {
           if (l && l.label) {
             if (style.color !== undefined) l.label.color = style.color;
             if (style.fontSize !== undefined) l.label.fontSize = style.fontSize;
+            l.label.fontFamily = style.fontFamily;
             changed = true;
           }
         } else if (sel.kind === 'angle') {
@@ -420,6 +423,7 @@ export function createStyleSelectionHandlers(deps: StyleSelectionDeps) {
           if (a && a.label) {
             if (style.color !== undefined) a.label.color = style.color;
             if (style.fontSize !== undefined) a.label.fontSize = style.fontSize;
+            a.label.fontFamily = style.fontFamily;
             changed = true;
           }
         }
@@ -430,6 +434,7 @@ export function createStyleSelectionHandlers(deps: StyleSelectionDeps) {
           if (lab) {
             if (style.color !== undefined) lab.color = style.color;
             if (style.fontSize !== undefined) lab.fontSize = style.fontSize;
+            lab.fontFamily = style.fontFamily;
             changed = true;
           }
         });
